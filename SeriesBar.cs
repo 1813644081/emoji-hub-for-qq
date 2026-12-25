@@ -103,6 +103,9 @@ public partial class PanelWindow
     void MoreActions(object sender,RoutedEventArgs e)
     {
         var menu=Pop(MoreBtn,false);
+        menu.Items.Add(Entry("保存剪贴板表情     Ctrl+V",()=>PasteFriend(true)));
+        menu.Items.Add(Entry("群友表情包     Ctrl+J",()=>_=ShowFriends()));
+        menu.Items.Add(new Separator());
         menu.Items.Add(Entry("导入 ZIP 表情包…     Ctrl+I",()=>_=Share(true)));
         menu.Items.Add(Entry("导出 ZIP 表情包…     Ctrl+E",()=>_=Share(false)));
         menu.Items.Add(new Separator());

@@ -25,7 +25,7 @@ public partial class PanelWindow
         try
         {
             if (input.GetDataPresent(DataFormats.FileDrop, false) &&
-                input.GetData(DataFormats.FileDrop, false) is string[] paths && paths.Length != 0 &&
+                PictureTransfer.Files(input) is { Length: > 0 } paths &&
                 paths.All(p => Path.IsPathFullyQualified(p) && Profile.Case.Equals(Path.GetExtension(p), ".zip")))
                 return paths;
         }
@@ -33,17 +33,27 @@ public partial class PanelWindow
         return [];
     }
 
-    void OverZip(object sender, DragEventArgs e)
+    void Banner(bool zip)
     {
-        if (!HasFiles(e.Data)) return;
-        dragVersion++;
-        bool copy = CanShare && (e.AllowedEffects & DragDropEffects.Copy) != 0 && ZipDrops(e.Data).Length > 0;
-        e.Effects = copy ? DragDropEffects.Copy : DragDropEffects.None;
-        e.Handled = true;
-        DropBanner.Visibility = copy ? Visibility.Visible : Visibility.Collapsed;
+        DropTitle.Text = zip ? "松开以预览表情包" : "松开保存到群友表情包";
+        DropHint.Text = zip ? "确认选择后再导入，同名系列会保留两份" : "复制原图，自动跳过重复表情";
+        DropBanner.Visibility = Visibility.Visible;
     }
 
-    void LeaveZip(object sender, DragEventArgs e)
+    void OverPanel(object sender, DragEventArgs e)
+    {
+        dragVersion++;
+        bool zip = ZipDrops(e.Data).Length != 0;
+        bool pictures = !zip && !draggingSticker && PictureTransfer.CanTake(e.Data);
+        if (!zip && !pictures && !HasFiles(e.Data)) return;
+        bool copy = CanShare && !draggingSticker && (e.AllowedEffects & DragDropEffects.Copy) != 0 && (zip || pictures);
+        e.Effects = copy ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+        if (copy) Banner(zip);
+        else DropBanner.Visibility = Visibility.Collapsed;
+    }
+
+    void LeavePanel(object sender, DragEventArgs e)
     {
         // Moving from one child control to another also raises DragLeave.
         int version = ++dragVersion;
@@ -53,15 +63,21 @@ public partial class PanelWindow
         }, DispatcherPriority.Background);
     }
 
-    void DropZip(object sender, DragEventArgs e)
+    void DropOnPanel(object sender, DragEventArgs e)
     {
         dragVersion++;
         DropBanner.Visibility = Visibility.Collapsed;
-        if (!HasFiles(e.Data)) return;
         var files = ZipDrops(e.Data);
+        if (files.Length == 0 && !HasFiles(e.Data) && !PictureTransfer.CanTake(e.Data)) return;
         e.Handled = true;
         e.Effects = DragDropEffects.None;
-        if (!CanShare || files.Length == 0 || (e.AllowedEffects & DragDropEffects.Copy) == 0) return;
+        if (draggingSticker || !CanShare || (e.AllowedEffects & DragDropEffects.Copy) == 0) return;
+        if (files.Length == 0)
+        {
+            if (AcceptPictures(e.Data)) e.Effects = DragDropEffects.Copy;
+            else FriendMessage("请单独拖入图片或 ZIP 表情包", true);
+            return;
+        }
         e.Effects = DragDropEffects.Copy;
         // Return control to Explorer before opening the modal preview.
         Dispatcher.InvokeAsync(() => _ = Share(true, files), DispatcherPriority.Background);

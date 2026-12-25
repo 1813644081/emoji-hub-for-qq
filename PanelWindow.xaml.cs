@@ -67,6 +67,7 @@ public partial class PanelWindow : Window
             Height=Math.Max(MinHeight,Math.Min(Height,work.Height-16));
         }
         tabs=new[]{AllTab,StarTab,RecentTab};
+        messageTimer.Tick+=(_,_)=>{messageTimer.Stop();MessageBar.Visibility=Visibility.Collapsed;};
         statusTimer.Tick+=(_,_)=>DefaultStatus();
         queryTimer.Tick+=(_,_)=>FilterNow();
         sizeTimer.Tick+=(_,_)=>Reflow();
@@ -112,7 +113,7 @@ public partial class PanelWindow : Window
             boundShortcut=1;hotReady=true;
         }
         var hot=hotReady?ActiveKeys:"快捷键已被占用";
-        MoreBtn.ToolTip="导入、导出和设置   ·   "+hot;
+        MoreBtn.ToolTip="群友表情、导入、导出和设置   ·   "+hot;
         if(tray!=null)tray.Text="表情快发  ·  "+hot;
         DefaultStatus();
     }
@@ -151,7 +152,7 @@ public partial class PanelWindow : Window
         if(quitting||inDialog)return;quitting=true;session++;
         watcher?.Dispose();watcher=null;fileTimer.Stop();
         foreach(var t in recentTiles)t.Release();foreach(var icon in avatars.Concat(cards))icon.Release();
-        loader?.Cancel();statusTimer.Stop();queryTimer.Stop();sizeTimer.Stop();expiryTimer.Stop();
+        loader?.Cancel();messageTimer.Stop();statusTimer.Stop();queryTimer.Stop();sizeTimer.Stop();expiryTimer.Stop();
         foreach(var tile in tiles)tile.Release();
         hotkeys?.Dispose();hotkeys=null;
         if(tray!=null){tray.Visible=false;tray.ContextMenuStrip?.Dispose();tray.Dispose();tray=null;}
@@ -403,22 +404,25 @@ public partial class PanelWindow : Window
         EmptyImport.Visibility=!loading&&items.Count==0&&!searching&&!gallery&&tab==Filter.All?Visibility.Visible:Visibility.Collapsed;
         EmptyButton.Visibility=loading?Visibility.Collapsed:Visibility.Visible;
         bool emptySeries=active!=null&&!searching&&!gallery;
+        bool friends=emptySeries&&Profile.Case.Equals(active!.Id,FriendCollection.Id);
         EmptyIcon.Text=gallery||searching?"\uE721":emptySeries?"\uE8B9":tab==Filter.Stars?"\uEB51":tab==Filter.Recent?"\uE81C":"\uE8B7";
-        EmptyButton.Content=gallery||searching?"返回":emptySeries?"打开系列文件夹":items.Count==0?"打开 data 文件夹":"查看全部表情";
+        EmptyButton.Content=gallery||searching?"返回":friends?"保存剪贴板表情":emptySeries?"打开系列文件夹":items.Count==0?"打开 data 文件夹":"查看全部表情";
         (EmptyTitle.Text,EmptyNote.Text)=loading?("正在读取表情…",""):
             gallery&&groups.Count==0?("还没有系列","在 data 下添加一个文件夹，就会出现在这里。"):
             gallery?("没有匹配的系列","可以试试更短的系列名。"):
             searching?("没有匹配的表情","试试其他关键词，或按 Esc 返回。"):
+            friends?("把群友的表情拖到这里","也可以在 QQ 里复制表情，再回到面板按 Ctrl + V。"):
             emptySeries?(active!.Pictures.Count==0?"这个系列还没有表情":"暂无表情",active.InData?"把表情图片放进 emotion 子文件夹。\n同级的 preview 图片会显示在底栏。":"在这个文件夹里添加图片后按 F5 刷新。"):
             tab==Filter.Stars?("还没有收藏","右键点击表情，选择「加入收藏」。"):
             tab==Filter.Recent?("还没有使用记录","用过的表情会出现在这里。"):
 
-            groups.Count==0?("添加第一个系列","把 ZIP 表情包拖进窗口，或选择文件导入。\n也可以在 data 下建立系列文件夹。"):
+            groups.Count==0?("添加第一个系列","拖入图片或按 Ctrl + V，保存到「群友表情包」。\n也可以拖入 ZIP 或选择文件导入整个系列。"):
             ("还没有可用表情","选择下方的系列，将图片放进它的 emotion 文件夹。");
     }
     void EmptyAction(object sender,RoutedEventArgs e)
     {
         if(gallery||searching)ExitSearch();
+        else if(Profile.Case.Equals(active?.Id,FriendCollection.Id))PasteFriend(true);
         else if(active!=null||items.Count==0)OpenLocation(sender,e);
         else Select(Filter.All);
     }

@@ -29,6 +29,8 @@ public partial class PanelWindow
         }
         if(mod==ModifierKeys.Control)
         {
+            if(e.Key==Key.V){e.Handled=e.IsRepeat||PasteFriend();return;}
+            if(e.Key==Key.J){e.Handled=true;if(!e.IsRepeat)_=ShowFriends();return;}
             if(e.Key==Key.F){if(!gallery&&!searching)EnterSearch();else FocusQuery(true);e.Handled=true;return;}
             if(e.Key==Key.G){ToggleIndex();e.Handled=true;return;}
             if(e.Key is Key.I or Key.E){e.Handled=true;if(!e.IsRepeat)_=Share(e.Key==Key.I);return;}
@@ -107,10 +109,12 @@ public partial class PanelWindow
         DropTarget();
         try
         {
+            draggingSticker=true;
             var effect=DragDrop.DoDragDrop(this,Desktop.ForFile(s.Path),DragDropEffects.Copy);
             if(effect.HasFlag(DragDropEffects.Copy)){state.Remember(s.Id);Save();if(tab==Filter.Recent||(active==null&&tab==Filter.All&&!gallery&&!searching))FilterNow(true);}
         }
         catch(Exception){Notice("无法拖动，可点图复制",true);}
+        finally{draggingSticker=false;}
     }
     static MenuItem Entry(string title,Action action,bool selected=false)
     {
