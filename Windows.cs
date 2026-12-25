@@ -55,22 +55,36 @@ internal interface IPasteHost
 internal static class PasteGuard
 {
     public static bool Eligible(QQTarget? t,bool enabled,long now)
-        =>enabled && t!=null && t.Hwnd!=0 && t.Pid!=0 && now>=t.When && now-t.When<150_000;
-    public static async Task<PasteOutcome> Apply(IPasteHost host,QQTarget? t,bool enabled,uint seq,Func<bool> sameSession,Action dismiss,Func<int,Task>? delay=null)
+        =>enabled && t!=null && t.Hwnd!=0 && t.Pid!=0 && t.Focus!=0 && now>=t.When && now-t.When<150_000;
+
+    public static async Task<PasteOutcome> Apply(IPasteHost host,QQTarget? t,bool enabled,uint seq,
+                                                Func<bool> sameSession,Action dismiss,Func<int,Task>? delay=null)
     {
-        if(!Eligible(t,enabled,Environment.TickCount64))return PasteOutcome.Copied;
-        if(!sameSession()||!host.IsTarget(t!))return PasteOutcome.FocusLost;
+        if(t==null || !Eligible(t,enabled,Environment.TickCount64))return PasteOutcome.Copied;
+        bool Current()=>sameSession() && Eligible(t,enabled,Environment.TickCount64) && host.IsTarget(t);
+        if(!Current())return PasteOutcome.FocusLost;
         if(seq==0||host.Sequence()!=seq)return PasteOutcome.ClipboardChanged;
         delay??=Task.Delay;
-        for(int i=0;!host.ModifiersClear()&&i<12;i++)await delay(20);
+        for(int i=0;!host.ModifiersClear()&&i<15;i++)await delay(20);
         if(!host.ModifiersClear())return PasteOutcome.ModifierDown;
-        if(!sameSession()||!host.IsTarget(t!)||!host.ReturnTo(t!))return PasteOutcome.FocusLost;
+        if(!Current())return PasteOutcome.FocusLost;
+        if(host.Sequence()!=seq)return PasteOutcome.ClipboardChanged;
+        if(!host.ReturnTo(t))return PasteOutcome.FocusLost;
+
+        // Let QQ regain the original keyboard focus before hiding the panel.
+        // Never retry a keystroke, and never switch back from another foreground app.
+        for(int i=0;i<24 && !host.Ready(t);i++)
+        {
+            if(!Current())return PasteOutcome.FocusLost;
+            await delay(20);
+        }
+        if(!Current()||!host.Ready(t))return PasteOutcome.FocusLost;
         dismiss();
-        for(int i=0;i<10&&!host.Ready(t!);i++)await delay(15);
-        if(!sameSession()||!host.Ready(t!))return PasteOutcome.FocusLost;
+        await delay(25);
+        if(!Current()||!host.Ready(t))return PasteOutcome.FocusLost;
         if(!host.ModifiersClear())return PasteOutcome.ModifierDown;
         if(host.Sequence()!=seq)return PasteOutcome.ClipboardChanged;
-        if(!host.Ready(t!))return PasteOutcome.FocusLost;
+        if(!sameSession()||!host.Ready(t))return PasteOutcome.FocusLost;
         return host.Paste()?PasteOutcome.HandedOff:PasteOutcome.Failed;
     }
 }
@@ -91,6 +105,8 @@ internal sealed class Desktop(nint panel) : IPasteHost
     [DllImport("user32.dll")]static extern bool GetGUIThreadInfo(uint thread,ref GuiInfo info);
     [DllImport("user32.dll")]static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")]static extern bool IsIconic(nint hwnd);
+    [DllImport("user32.dll")]static extern bool IsWindowEnabled(nint hwnd);
+    [DllImport("user32.dll")]static extern bool IsChild(nint parent,nint child);
     [DllImport("user32.dll")]static extern bool SetForegroundWindow(nint h);
     [DllImport("user32.dll")]static extern bool GetWindowRect(nint h,out Rect r);
     [DllImport("user32.dll")]static extern nint MonitorFromWindow(nint hwnd,int flags);
@@ -105,30 +121,43 @@ internal sealed class Desktop(nint panel) : IPasteHost
         try{using var p=Process.GetProcessById((int)pid);return string.Equals(p.ProcessName,"QQ",StringComparison.OrdinalIgnoreCase);}
         catch{return false;}
     }
-    static nint Focus(uint thread)
+    static nint Focus(uint thread,nint top)
     {
         GuiInfo info=new(){size=Marshal.SizeOf<GuiInfo>()};
-        return thread!=0&&GetGUIThreadInfo(thread,ref info)?info.focus:0;
+        if(thread==0 || !GetGUIThreadInfo(thread,ref info) || info.focus==0 ||
+           info.menuOwner!=0 || info.active!=top)return 0;
+        return top==info.focus||IsChild(top,info.focus)?info.focus:0;
+    }
+    static bool Available(nint h)=>h!=0 && IsWindowVisible(h) && IsWindowEnabled(h) && !IsIconic(h);
+    internal static QQTarget? CaptureWindow(nint h)=>CaptureWindow(h,out _);
+    internal static QQTarget? CaptureWindow(nint h,out bool qq)
+    {
+        qq=false;
+        if(!Available(h))return null;
+        var thread=GetWindowThreadProcessId(h,out var pid);
+        if(pid==0||!QQ(pid))return null;
+        qq=true;
+        var focus=Focus(thread,h);
+        return focus==0?null:new(h,pid,focus,Environment.TickCount64);
     }
     internal static QQTarget? Capture()
     {
-        var h=GetForegroundWindow();if(h==0)return null;
-        var thread=GetWindowThreadProcessId(h,out var pid);
-        if(pid==0||!QQ(pid)||!IsWindowVisible(h)||IsIconic(h))return null;
-        return new(h,pid,Focus(thread),Environment.TickCount64);
+        var h=GetForegroundWindow();
+        var current=CaptureWindow(h);
+        return h==GetForegroundWindow()?current:null;
     }
     public bool IsTarget(QQTarget t)
     {
         var fg=GetForegroundWindow();
         if(fg!=panel && fg!=t.Hwnd)return false;
-        return GetWindowThreadProcessId(t.Hwnd,out var pid)!=0&&pid==t.Pid&&QQ(pid)&&IsWindowVisible(t.Hwnd)&&!IsIconic(t.Hwnd);
+        return Available(t.Hwnd)&&GetWindowThreadProcessId(t.Hwnd,out var pid)!=0&&pid==t.Pid&&QQ(pid);
     }
     public bool ReturnTo(QQTarget t)=>IsTarget(t)&&(GetForegroundWindow()==t.Hwnd || SetForegroundWindow(t.Hwnd));
     public bool Ready(QQTarget t)
     {
-        if(GetForegroundWindow()!=t.Hwnd)return false;
+        if(t.Focus==0||GetForegroundWindow()!=t.Hwnd||!Available(t.Hwnd))return false;
         var tid=GetWindowThreadProcessId(t.Hwnd,out uint pid);
-        return tid!=0 && pid==t.Pid && (t.Focus==0||Focus(tid)==t.Focus);
+        return tid!=0 && pid==t.Pid && Focus(tid,t.Hwnd)==t.Focus && GetForegroundWindow()==t.Hwnd;
     }
     public bool ModifiersClear()
     {

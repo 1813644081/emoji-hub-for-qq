@@ -52,6 +52,7 @@ public partial class PanelWindow : Window
     Hotkeys? hotkeys;
     Desktop? desktop;
     QQTarget? target;
+    QQActivation? activation;
     Win.NotifyIcon? tray;
     System.Drawing.Icon? icon;
     CancellationTokenSource? loader;
@@ -80,7 +81,12 @@ public partial class PanelWindow : Window
         StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized){WindowState=WindowState.Normal;CollapsePanel();}};
         IsVisibleChanged+=(_,_)=>{if(!IsVisible)foreach(var tile in tiles.Concat(recentTiles))tile.StopMotion();};
     }
-    internal void Start()
+    internal void ShowPanel()
+    {
+        var opening=state.PasteInQQ?Desktop.Capture():null;
+        Show();Start(opening);
+    }
+    internal void Start(QQTarget? opening=null)
     {
         if(!testing)
         {
@@ -88,7 +94,9 @@ public partial class PanelWindow : Window
             hotkeys=new(this,FromKey);
             AttachTray();Watch();
         }
-        started=true;RegisterShortcut();Reflow();_ = Reload();
+        started=true;ConfigureActivation();
+        if(opening!=null)UsePreviousFocus(opening);
+        RegisterShortcut();Reflow();_ = Reload();
         if(!testing){Activate();FocusQuery(true);}
     }
     void AttachTray()
@@ -124,6 +132,28 @@ public partial class PanelWindow : Window
             Search.Focus();Keyboard.Focus(Search);if(selectAll)Search.SelectAll();
         },DispatcherPriority.Input);
     }
+    void ConfigureActivation()
+    {
+        if(testing||quitting)return;
+        if(!state.PasteInQQ)
+        {
+            activation?.Dispose();activation=null;
+            if(target!=null)DropTarget();
+            return;
+        }
+        activation??=new QQActivation(new WindowInteropHelper(this).Handle,UsePreviousFocus,()=>{
+            if(started&&IsVisible&&!inDialog&&!busy&&!quitting&&!loading&&!statusTimer.IsEnabled)DefaultStatus();
+        });
+    }
+    void UsePreviousFocus(QQTarget previous)
+    {
+        if(!started||inDialog||busy||quitting||transferring||target!=null||
+           !PasteGuard.Eligible(previous,state.PasteInQQ,Environment.TickCount64))return;
+        session++;
+        target=previous;
+        expiryTimer.Start();
+        DefaultStatus();
+    }
     void FromKey(QQTarget? t)
     {
         if(inDialog||quitting||busy)return;
@@ -133,7 +163,8 @@ public partial class PanelWindow : Window
     internal void OpenFrom(QQTarget? t)
     {
         if(inDialog||quitting||busy)return;
-        session++;target=state.PasteInQQ?t:null;cursor=-1;
+        var focus=state.PasteInQQ ? t??activation?.BeforeOpen() : null;
+        session++;target=focus;cursor=-1;
         expiryTimer.Stop();if(target!=null)expiryTimer.Start();
         WindowState=WindowState.Normal;
         if(!IsVisible)Show();
@@ -154,6 +185,7 @@ public partial class PanelWindow : Window
         foreach(var t in recentTiles)t.Release();foreach(var icon in avatars.Concat(cards))icon.Release();
         loader?.Cancel();messageTimer.Stop();statusTimer.Stop();queryTimer.Stop();sizeTimer.Stop();expiryTimer.Stop();
         foreach(var tile in tiles)tile.Release();
+        activation?.Dispose();activation=null;
         hotkeys?.Dispose();hotkeys=null;
         if(tray!=null){tray.Visible=false;tray.ContextMenuStrip?.Dispose();tray.Dispose();tray=null;}
         icon?.Dispose();if(!testing)Application.Current.Shutdown();
@@ -178,9 +210,12 @@ public partial class PanelWindow : Window
         Status.Foreground=BrushOf(warning?"Berry":"Muted");
         if(!hold)statusTimer.Start();
     }
+    bool CanPutInQQ=>PasteGuard.Eligible(target,state.PasteInQQ,Environment.TickCount64)
+        || (state.PasteInQQ&&activation?.ReturningFromQQ()==true);
     void HoverStatus(Sticker? item)
     {
         if(statusTimer.IsEnabled||loading||quitting||!started||!hotReady||issues.Count!=0||store.Warning!=null)return;
+        if(CanPutInQQ){DefaultStatus();return;}
         if(item==null){DefaultStatus();return;}
         string extra=state.Notes.GetValueOrDefault(item.Id,"");
         string caption=(item.Gif?"GIF   ·   ":"")+(active==null?item.Source+"   ·   ":"")+item.Caption;
@@ -188,11 +223,18 @@ public partial class PanelWindow : Window
     }
     void DefaultStatus()
     {
+        if(CanPutInQQ)
+        {
+            Notice("点图放入 QQ 输入框",false,true);
+            Status.Foreground=BrushOf("Berry");
+            Status.ToolTip="单击表情放入刚才的 QQ 输入框，由你确认发送。右键可选「只复制原文件」。";
+            return;
+        }
         if(!hotReady){Notice("快捷键被占用，请在设置中更换",true,true);return;}
         if(store.Warning!=null){Notice(store.Warning,true,true);return;}
         if(issues.Count>0){Notice(issues[0],true,true);return;}
-        if(PasteGuard.Eligible(target,state.PasteInQQ,Environment.TickCount64)){Notice("点图粘贴到 QQ",false,true);return;}
         Notice((boundShortcut!=state.Hotkey?"临时使用 "+ActiveKeys+"   ·   ":"")+"点图复制",false,true);
+        if(state.PasteInQQ)Status.ToolTip="先点击 QQ 聊天输入框，再点这里的表情即可自动放入。";
         if(boundShortcut!=state.Hotkey)Status.ToolTip="首选的 "+Hotkeys.Options[state.Hotkey].Text+" 已被占用，当前使用 "+ActiveKeys+"。可以在设置中更换。";
     }
     bool Save(){var ok=store.Write(state);if(!ok)DefaultStatus();return ok;}

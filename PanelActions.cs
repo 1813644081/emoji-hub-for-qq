@@ -83,7 +83,7 @@ public partial class PanelWindow
             state.Remember(s.Id);Save();
             if(tab==Filter.Recent||(active==null&&tab==Filter.All&&!gallery&&!searching))FilterNow(true);
             transferring=true;
-            var outcome=await PasteGuard.Apply(desktop!,original,!copyOnly&&state.PasteInQQ,seq.Value,Same,()=>Hide());
+            var outcome=await PasteGuard.Apply(desktop!,original,!copyOnly&&state.PasteInQQ,seq.Value,Same,Hide);
             if(!Same())return;
             if(outcome==PasteOutcome.HandedOff){DropTarget();return;}
             if(!IsVisible && tray!=null)
@@ -97,6 +97,7 @@ public partial class PanelWindow
                 PasteOutcome.ClipboardChanged=>"剪贴板有变化，已取消粘贴",
                 PasteOutcome.ModifierDown=>"已复制，松开组合键后在 QQ 按 Ctrl+V",
                 PasteOutcome.FocusLost or PasteOutcome.Failed=>"没有确认原 QQ 窗口，已改为复制，请在 QQ 按 Ctrl+V",
+                _ when !copyOnly&&state.PasteInQQ=>"已复制 · 先点 QQ 输入框再选图可自动放入",
                 _=>"已复制「"+s.Caption+"」原文件   ·   在聊天框按 Ctrl+V"
             },outcome!=PasteOutcome.Copied);
         }
@@ -204,7 +205,7 @@ public partial class PanelWindow
                 if(dialog.ExitRequested)close=true;
                 else
                 {
-                    dialog.Apply(state);Save();RegisterShortcut();Reflow();_=Reload();
+                    dialog.Apply(state);Save();ConfigureActivation();RegisterShortcut();Reflow();_=Reload();
                 }
             }
         }

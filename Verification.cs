@@ -16,7 +16,7 @@ using System.Windows.Threading;
 using System.Security.Cryptography;
 namespace Kiku;
 
-internal static class Verification
+internal static partial class Verification
 {
     static string report="";
     public static void Note(string text)=>File.AppendAllText(report,text+"\n",Encoding.UTF8);
@@ -105,6 +105,7 @@ internal static class Verification
             File.Copy(first,Path.Combine(root2,"preview.png"));
             Check(Library.Scan(root,[root2],[]).Items.Count==4,"legacy extra folder excludes its cover");
             await GuardTests();
+            await ClickTests(dest,demo);
             await PackChecks.Run(dest,first,gif,sample.Sets);
             await FriendChecks.Run(dest,first,gif);
             var w1=new Window{ShowInTaskbar=false};var w2=new Window{ShowInTaskbar=false};

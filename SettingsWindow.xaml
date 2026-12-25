@@ -8,8 +8,8 @@
      <StackPanel><TextBlock Style="{StaticResource Note}" x:Name="ShortcutLabel" Text="呼出 / 收起面板" Margin="0,0,0,5"/><ComboBox x:Name="Shortcut" AutomationProperties.Name="呼出快捷键"/></StackPanel>
      <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource Note}" Text="缩略图大小" Margin="0,0,0,5"/><ComboBox x:Name="Scale" AutomationProperties.Name="缩略图大小"/></StackPanel>
     </Grid>
-    <CheckBox x:Name="AutoPaste" Content="从 QQ 按快捷键呼出时，选图后粘贴到原窗口" Margin="0,10,0,3"/>
-    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Text="先点好 QQ 输入框。选图会覆盖剪贴板，发送由你确认。关闭此项后只复制。" Margin="17,0,0,4"/>
+    <CheckBox x:Name="AutoPaste" Content="单击表情，自动放入刚才的 QQ 输入框" Margin="0,10,0,3"/>
+    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Text="先点 QQ 聊天输入框，再点面板里的表情。程序会使用剪贴板，发送由你确认。关闭此项后只复制。" Margin="17,0,0,4"/>
     <CheckBox x:Name="Motion" Content="鼠标停在 GIF 上时播放预览"/>
     <Border Background="{StaticResource Line}" Height="1" Margin="0,9,0,10"/>
     <Grid><TextBlock Style="{StaticResource Title}" Text="本地表情库"/><Button Content="清空最近使用" HorizontalAlignment="Right" Click="ClearRecent" x:Name="ClearBtn" Foreground="{StaticResource Muted}"/></Grid>

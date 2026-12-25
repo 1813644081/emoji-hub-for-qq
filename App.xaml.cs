@@ -26,7 +26,7 @@ public partial class App : Application
             var window=new PanelWindow(state,data,false);
             MainWindow=window;
             wait=ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>Dispatcher.BeginInvoke(()=>window.OpenFrom(null)),null,Timeout.Infinite,false);
-            window.Show();window.Start();
+            window.ShowPanel();
         }
         catch(Exception ex){MessageBox.Show("无法启动表情快发。\n"+ex.GetBaseException().Message,"表情快发",MessageBoxButton.OK,MessageBoxImage.Warning);Shutdown(1);}
     }
