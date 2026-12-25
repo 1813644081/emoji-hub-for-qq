@@ -1,0 +1,44 @@
+<Window x:Class="Kiku.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="表情快发设置" Icon="icon.ico" Width="558" Height="620" MinHeight="465" MinWidth="480" Background="{StaticResource Paper}" FontSize="13" Foreground="{StaticResource Ink}" FontFamily="Microsoft YaHei UI" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True">
+ <Grid Margin="20,16,20,14"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel Margin="0,0,8,0">
+    <TextBlock Style="{StaticResource Title}" Text="使用偏好" Margin="0,0,0,8"/>
+    <Grid Margin="0,0,0,4">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="13"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <StackPanel><TextBlock Style="{StaticResource Note}" x:Name="ShortcutLabel" Text="呼出 / 收起面板" Margin="0,0,0,5"/><ComboBox x:Name="Shortcut" AutomationProperties.Name="呼出快捷键"/></StackPanel>
+     <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource Note}" Text="缩略图大小" Margin="0,0,0,5"/><ComboBox x:Name="Scale" AutomationProperties.Name="缩略图大小"/></StackPanel>
+    </Grid>
+    <CheckBox x:Name="AutoPaste" Content="从 QQ 按快捷键呼出时，选图后粘贴到原窗口" Margin="0,10,0,3"/>
+    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Text="先点好 QQ 输入框。选图会覆盖剪贴板，发送由你确认。关闭此项后只复制。" Margin="17,0,0,4"/>
+    <CheckBox x:Name="Motion" Content="鼠标停在 GIF 上时播放预览"/>
+    <Border Background="{StaticResource Line}" Height="1" Margin="0,9,0,10"/>
+    <Grid><TextBlock Style="{StaticResource Title}" Text="本地表情库"/><Button Content="清空最近使用" HorizontalAlignment="Right" Click="ClearRecent" x:Name="ClearBtn" Foreground="{StaticResource Muted}"/></Grid>
+    <Grid Margin="0,5,0,6">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <TextBlock x:Name="PackPath" Style="{StaticResource Note}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+     <Button Grid.Column="1" Content="打开目录" Style="{StaticResource Outline}" Click="OpenData"/>
+    </Grid>
+    <TextBlock Text="data 下面每个文件夹对应一个系列。放入 preview 图片作为封面，把可以发送的表情放在 emotion 子文件夹里。" TextWrapping="Wrap" Style="{StaticResource Note}" Margin="0,0,0,9" LineHeight="19"/>
+    <Grid>
+     <Border BorderThickness="1" CornerRadius="8" Background="White" BorderBrush="{StaticResource Line}" Padding="4">
+      <ListBox x:Name="Folders" Background="Transparent" BorderThickness="0" Height="76" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="额外文件夹"/>
+     </Border>
+     <TextBlock x:Name="NoExtra" Text="还没添加其他文件夹" HorizontalAlignment="Center" Style="{StaticResource Note}" IsHitTestVisible="False"/>
+    </Grid>
+    <Grid Margin="0,7,0,0">
+     <StackPanel Orientation="Horizontal">
+      <Button Content="添加文件夹" Style="{StaticResource Outline}" Click="Add" Margin="0,0,7,0"/>
+      <Button Content="移出列表" x:Name="RemoveBtn" Click="Remove" ToolTip="保留所有原文件"/>
+     </StackPanel>
+     <TextBlock HorizontalAlignment="Right" Style="{StaticResource Note}" Text="移出后仍保留原文件"/>
+    </Grid>
+    <TextBlock Text="data 内有变化时自动刷新。额外文件夹可按 F5 刷新。Ctrl + 滚轮调整大小。" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,9,0,4"/>
+   </StackPanel>
+  </ScrollViewer>
+  <DockPanel Grid.Row="1" LastChildFill="False" Margin="0,12,0,0">
+   <Button Content="退出程序" Foreground="{StaticResource Berry}" Click="Leave" DockPanel.Dock="Left"/>
+   <Button Content="保存设置" Click="OK" Style="{StaticResource Accent}" DockPanel.Dock="Right" IsDefault="True"/>
+   <Button Content="取消" IsCancel="True" DockPanel.Dock="Right" Margin="0,0,9,0"/>
+  </DockPanel>
+ </Grid>
+</Window>

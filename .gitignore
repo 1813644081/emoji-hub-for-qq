@@ -1,0 +1,33 @@
+# Local pictures, preferences and backups
+data/
+数据/
+*.bak
+*.new
+.env
+.env.*
+*.pfx
+*.snk
+*.key
+
+# .NET and editors
+[Bb]in/
+[Oo]bj/
+dist/
+artifacts/
+TestResults/
+.vs/
+.idea/
+*.user
+*.suo
+*.exe
+*.pdb
+*.zip
+*.log
+Thumbs.db
+Desktop.ini
+
+# Optional generators
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
