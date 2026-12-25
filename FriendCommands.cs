@@ -10,7 +10,7 @@ namespace Kiku;
 
 public partial class PanelWindow
 {
-    bool draggingSticker;
+    bool draggingSticker, localDrop;
     readonly DispatcherTimer messageTimer = new() { Interval = TimeSpan.FromSeconds(3.5) };
 
     void FriendMessage(string text, bool warning = false)
@@ -39,15 +39,16 @@ public partial class PanelWindow
         return explicitAction; // Let the search box handle ordinary text pasted with Ctrl+V.
     }
 
-    bool AcceptPictures(IDataObject input)
+    bool AcceptPictures(IDataObject input, Series? preferred = null, bool panelDrop = false)
     {
-        if (draggingSticker || !CanShare || !PictureTransfer.CanTake(input)) return false;
+        if ((draggingSticker && !panelDrop) || !CanShare || !PictureTransfer.CanTake(input)) return false;
         try
         {
             var offer = PictureTransfer.Capture(input);
             if (offer.HasData)
             {
-                _ = Collect(offer);
+                localDrop = draggingSticker;
+                _ = Collect(offer, preferred);
                 return true;
             }
             offer.Dispose();
@@ -56,69 +57,52 @@ public partial class PanelWindow
         return false;
     }
 
-    async Task ShowFriends(string? path = null, bool refresh = false)
+    async Task ShowFriends()
     {
+        if (!CanShare) return;
+        DropTarget();
+        busy = true;
         try
         {
-            Series? Find() => groups.FirstOrDefault(g => Profile.Case.Equals(g.Id, FriendCollection.Id));
-            if (refresh || Find() == null)
+            if (!groups.Any(g => Profile.Case.Equals(g.Id, state.InboxId)))
             {
-                if (!refresh) FriendCollection.Ensure(data);
+                FriendCollection.Ensure(data, state.InboxName);
                 fileTimer.Stop();
                 await Reload(false);
             }
-            if (Find() is not { } friends)
-            {
-                FriendMessage("暂时无法显示群友表情包，请按 F5 刷新", true);
-                return;
-            }
-            ChooseSeries(friends);
-            if (path == null) return;
+            if (!ShowSaved(state.InboxId)) FriendMessage("请按 F5 刷新后再打开默认收集系列", true);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            FriendMessage("无法打开默认收集系列，请检查 data 目录的写入权限", true);
+        }
+        finally { busy = false; }
+    }
+
+    bool ShowSaved(string id, string? path = null)
+    {
+        var series = groups.FirstOrDefault(g => Profile.Case.Equals(g.Id, id));
+        if (series == null) return false;
+        ChooseSeries(series);
+        if (path != null)
+        {
             int index = result.FindIndex(item => Profile.Case.Equals(item.Path, path));
             if (index >= 0) ScrollRows(Math.Max(0, index / cols - rows + 1));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            FriendMessage("无法打开群友表情包，请检查 data 目录的写入权限", true);
-        }
+        return true;
     }
 
-    async Task Collect(PictureOffer offer)
+    Task Collect(PictureOffer offer, Series? preferred = null) => SeriesDialogFlow(offer, preferred: preferred);
+
+    void CollectionMessage(string name, CollectionResult report)
     {
-        using (offer)
-        {
-            if (!CanShare) return;
-            busy = inDialog = true;
-            DropTarget();
-            FriendMessage("正在保存到群友表情包…");
-            try
-            {
-                var report = await Task.Run(() => FriendCollection.Save(data, offer));
-                if (report.Focus == null)
-                {
-                    FriendMessage("未读取到有效图片，请在 QQ 里打开原图再拖入", true);
-                    return;
-                }
-                await ShowFriends(report.Focus, true);
-                if (!Profile.Case.Equals(active?.Id, FriendCollection.Id)) return;
-                var parts = new List<string>();
-                if (report.Saved > 0) parts.Add($"已保存 {report.Saved} 张到群友表情包");
-                if (report.Duplicates > 0)
-                    parts.Add(report.Saved == 0 && report.Duplicates == 1 ? "群友表情包里已有这张图" : $"已跳过 {report.Duplicates} 张重复图片");
-                if (report.Bitmaps > 0) parts.Add("仅收到位图，已保存为静态 PNG");
-                if (report.Skipped > 0) parts.Add($"{report.Skipped} 项无法保存");
-                if (report.CoverFailed) parts.Add("封面写入失败");
-                FriendMessage(string.Join("  ·  ", parts), report.Skipped > 0 || report.CoverFailed);
-            }
-            catch (Exception)
-            {
-                FriendMessage("保存未完成，请检查群友表情包目录的写入权限和可用空间", true);
-            }
-            finally
-            {
-                busy = inDialog = false;
-                FocusQuery(false);
-            }
-        }
+        var parts = new List<string>();
+        if (report.Saved > 0) parts.Add($"已保存 {report.Saved} 张到「{name}」");
+        if (report.Duplicates > 0)
+            parts.Add(report.Saved == 0 && report.Duplicates == 1 ? $"「{name}」里已有这张图" : $"已跳过 {report.Duplicates} 张重复图片");
+        if (report.Bitmaps > 0) parts.Add("仅收到位图，已保存为静态 PNG");
+        if (report.Skipped > 0) parts.Add($"{report.Skipped} 项无法保存");
+        if (report.CoverFailed) parts.Add("封面写入失败");
+        FriendMessage(string.Join("  ·  ", parts), report.Skipped > 0 || report.CoverFailed);
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -10,7 +11,7 @@ using System.Threading;
 
 namespace Kiku;
 
-internal sealed class Profile
+internal sealed partial class Profile
 {
     public bool PasteInQQ { get; set; } = true;
     public bool PreviewGifs { get; set; } = true;
@@ -21,7 +22,7 @@ internal sealed class Profile
     public List<string> PinnedSeries { get; set; } = new();
     public List<string> Favorites { get; set; } = new();
     public List<string> Recent { get; set; } = new();
-    public Dictionary<string,string> Notes { get; set; } = new();
+    public Dictionary<string,string> Notes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public static readonly StringComparer Case = StringComparer.OrdinalIgnoreCase;
 
     public void Clean()
@@ -29,8 +30,9 @@ internal sealed class Profile
         Folders=(Folders??new()).Where(x=>!string.IsNullOrWhiteSpace(x) && Path.IsPathFullyQualified(x)).Distinct(Case).Take(250).ToList();
         Favorites=(Favorites??new()).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct(Case).ToList();
         Recent=(Recent??new()).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct(Case).Take(100).ToList();
-        Notes=new Dictionary<string,string>(Notes??new(),Case);
+        Notes=CleanMap(Notes);
         LastSeries??="";
+        CleanSeries();
         PinnedSeries=(PinnedSeries??new()).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct(Case).ToList();
         Size=Math.Clamp(Size,0,2); Hotkey=Math.Clamp(Hotkey,0,Hotkeys.Options.Length-1);
     }
@@ -71,22 +73,32 @@ internal sealed class Storage(string directory)
     }
     public bool Write(Profile profile)
     {
+        string tmp=path+"."+Guid.NewGuid().ToString("N")+".new";
+        bool created=false;
         try
         {
             Directory.CreateDirectory(directory);
-            var tmp=path+".new";
-            File.WriteAllText(tmp,JsonSerializer.Serialize(profile,new JsonSerializerOptions{WriteIndented=true, Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping}));
+            using(var output=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                created=true;
+                JsonSerializer.Serialize(output,profile,new JsonSerializerOptions{WriteIndented=true, Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});
+            }
             if(File.Exists(path) && Warning==null) File.Replace(tmp,path,path+".bak");
             else File.Move(tmp,path,true);
+            created=false;
             Warning=null;return true;
         }
         catch(Exception){Warning="无法保存偏好，请将程序放在可写文件夹";return false;}
+        finally
+        {
+            if(created)try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
     }
 }
 internal record Person(string Name,string Terms,string Folder,string Work);
 internal record Metadata(Dictionary<string,Person> People,Dictionary<string,string> Titles);
 internal enum Filter { All, Stars, Recent }
-internal sealed record Sticker(string Id,string Path,string Caption,string Name,string Work,string Search,string Main,string Source,string Format)
+internal sealed record Sticker(string Id,string Path,string Caption,string Name,string Work,string Search,string Main,string Source,string Format,string SeriesTags="")
 {
     public bool Gif=>Format=="GIF";
     public string Tooltip=>Name+"   ·   "+Caption+(Work.Length>0?"\n"+Work:"");
@@ -107,6 +119,8 @@ internal static partial class Library
     });
     [GeneratedRegex(@"^([0-9]{1,3})\s+(.+?)_(.+)$",RegexOptions.CultureInvariant)]
     private static partial Regex TitlePattern();
+    [GeneratedRegex(@"^(\d{8}-\d{6}-\d{3})-[0-9a-fA-F]{12}(?:-\d+)?$",RegexOptions.CultureInvariant)]
+    private static partial Regex CollectedPattern();
     public static string Fold(string s)=>s.Normalize(NormalizationForm.FormKC).ToLowerInvariant();
 
     static readonly Lazy<Dictionary<string,Person>> Names=new(()=>Meta.Value.People.Values
@@ -124,7 +138,7 @@ internal static partial class Library
         if(p!=null)return Fold(label+" "+p.Terms+" "+p.Work);
         return Fold(label);
     }
-    internal static Sticker Make(string key,string name,string folderTerms,string file,string format)
+    internal static Sticker Make(string key,string name,string folderTerms,string file,string format,string seriesTags="")
     {
         string raw=Path.GetFileNameWithoutExtension(file);
         string title=raw, actor=name, work="", terms=folderTerms;
@@ -137,9 +151,13 @@ internal static partial class Library
             terms+=" "+person.Terms+" "+Meta.Value.Titles.GetValueOrDefault(title,"")+" "+
                 (mood>=0&&mood<Mood.Length?Mood[mood]:"");
         }
+        else if(CollectedPattern().Match(raw) is { Success:true } collected &&
+                DateTime.TryParseExact(collected.Groups[1].Value,"yyyyMMdd-HHmmss-fff",CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,out var date))
+            title=date.ToString("yyyy 年 M 月 d 日 HH:mm",CultureInfo.InvariantCulture)+" 收集";
         var main=Fold(actor+" "+title);
         var search=Fold(main+" "+actor+title+" "+terms+" "+raw+" "+format+(format=="GIF"?" 动图 animated":" 静图"));
-        return new(key,file,title,actor,work,search,main,name,format);
+        return new(key,file,title,actor,work,search,main,name,format,seriesTags);
     }
     internal static bool IsCover(string path)
     {
@@ -160,7 +178,7 @@ internal static partial class Library
         return groups.OrderBy(x=>priority.GetValueOrDefault(x.Id,int.MaxValue)).ThenBy(x=>x.InData?0:1)
             .ThenBy(x=>x.Name,Natural).ThenBy(x=>x.Id,Natural).ToList();
     }
-    internal static ScanResult Scan(string data,string[] extras,string[] pins,CancellationToken token=default)
+    internal static ScanResult Scan(string data,string[] extras,string[] pins,CancellationToken token=default,SeriesInfo? info=null)
     {
         var sets=new List<Series>();var issues=new List<string>();
         var seen=new HashSet<string>(Profile.Case);
@@ -172,7 +190,14 @@ internal static partial class Library
             var label=Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));if(label.Length==0)label=folder;
             var groupId=inData?"data/"+label:"extra/"+folder;
             var iconFiles=new List<string>();var images=new List<Sticker>();
-            var src=Path.Combine(folder,"emotion");string terms=SeriesTerms(label);
+            var src=Path.Combine(folder,"emotion");
+            string terms=SeriesTerms(label);
+            if(!inData && info?.Aliases.TryGetValue(groupId,out string? alias)==true)
+            {
+                label=alias;terms+=" "+SeriesTerms(alias);
+            }
+            string seriesTags=info?.Keywords.TryGetValue(groupId,out string? keywords)==true?Fold(keywords):"";
+            if(seriesTags.Length>0)terms+=" "+seriesTags;
             try
             {
                 if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)return;
@@ -187,7 +212,7 @@ internal static partial class Library
                         var format=Previews.Inspect(file);
                         if(format==null)continue;
                         var id=inData?groupId+"/emotion/"+Path.GetRelativePath(src,file).Replace('\\','/'):file;
-                        images.Add(Make(id,label,terms,file,format));
+                        images.Add(Make(id,label,terms,file,format,seriesTags));
                     }
                 }
             }
@@ -216,13 +241,13 @@ internal static partial class Library
     }
     internal static List<Series> FindSeries(List<Series> groups,string query)
     {
-        var tokens=Fold(query.Trim()).Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+        var tokens=Keywords.Query(query);
         if(tokens.Length==0)return groups;
         return groups.Where(g=>tokens.All(t=>g.Terms.Contains(t,StringComparison.Ordinal))).ToList();
     }
     internal static List<Sticker> Find(IReadOnlyList<Sticker> items,Profile p,string query,Filter filter,string? source)
     {
-        var tokens=Fold(query.Trim()).Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+        var tokens=Keywords.Query(query);
         IEnumerable<Sticker> seq=items;
         if(!string.IsNullOrEmpty(source))seq=seq.Where(x=>Profile.Case.Equals(x.Source,source));
 
@@ -238,7 +263,7 @@ internal static partial class Library
                 var note=p.Notes.TryGetValue(x.Id,out var n)&&!string.IsNullOrEmpty(n)?Fold(n):"";
                 foreach(var t in tokens)
                 {
-                    if(note.Contains(t,StringComparison.Ordinal))continue;
+                    if(note.Contains(t,StringComparison.Ordinal)||x.SeriesTags.Contains(t,StringComparison.Ordinal))continue;
                     if(t=="9" && x.Work.Length!=0)
                     {
                         if(!x.Search.Contains("琪露诺",StringComparison.Ordinal)&&!x.Main.Contains('9'))return false;
@@ -247,7 +272,14 @@ internal static partial class Library
                 }
                 return true;
             });
-            if(filter==Filter.All)seq=seq.OrderByDescending(x=>tokens.Count(t=>x.Main.Contains(t,StringComparison.Ordinal)));
+            // Put deliberately tagged stickers ahead of built-in mood/filename hits.
+            // Do not reorder the user's favorites or history.
+            if(filter==Filter.All)seq=seq.OrderByDescending(x=>{
+                if(!p.Notes.TryGetValue(x.Id,out string? text)||string.IsNullOrEmpty(text))return 0;
+                var note=Fold(text);
+                var words=Keywords.Split(note);
+                return tokens.Sum(t=>words.Contains(t,Profile.Case)?2:note.Contains(t,StringComparison.Ordinal)?1:0);
+            }).ThenByDescending(x=>tokens.Count(t=>x.Main.Contains(t,StringComparison.Ordinal)));
         }
         return seq.ToList();
     }

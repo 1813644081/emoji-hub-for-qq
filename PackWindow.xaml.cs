@@ -17,7 +17,7 @@ namespace Kiku;
 
 public partial class PackWindow : Window
 {
-    sealed class Choice(PackItem item, bool initial, Action changed, CancellationToken token) : INotifyPropertyChanged
+    sealed class Choice(PackItem item, bool initial, Action changed, CancellationToken token) : ThumbnailRow(item.Icons, token)
     {
         public PackItem Item { get; } = item;
         public string Initial => StringInfo.GetNextTextElement(Item.Name);
@@ -27,7 +27,6 @@ public partial class PackWindow : Window
         public string Tip => Item.Name + "   ·   " + Detail +
             (Item.Source == null ? "" : "\n" + Item.Folder);
         public string Terms { get; } = Library.Fold(item.Name + " " + item.Terms);
-        public event PropertyChangedEventHandler? PropertyChanged;
         bool selected = initial;
         public bool Selected
         {
@@ -36,43 +35,9 @@ public partial class PackWindow : Window
             {
                 if (selected == value) return;
                 selected = value;
-                PropertyChanged?.Invoke(this, new(nameof(Selected)));
+                Notify(nameof(Selected));
                 changed();
             }
-        }
-
-        bool requested;
-        ImageSource? thumbnail;
-        public Visibility Placeholder => thumbnail == null ? Visibility.Visible : Visibility.Collapsed;
-        public ImageSource? Thumbnail
-        {
-            get
-            {
-                // Only realized rows request images. Binding to the row keeps recycled
-                // controls from displaying a stale thumbnail after filtering.
-                if (!requested) { requested = true; _ = LoadImage(); }
-                return thumbnail;
-            }
-        }
-
-        async Task LoadImage()
-        {
-            await Task.Yield();
-            try
-            {
-                foreach (var file in Item.Icons)
-                {
-                    token.ThrowIfCancellationRequested();
-                    var result = await Previews.Load(file, token);
-                    if (token.IsCancellationRequested) return;
-                    if (result == null) continue;
-                    thumbnail = result;
-                    PropertyChanged?.Invoke(this, new(nameof(Thumbnail)));
-                    PropertyChanged?.Invoke(this, new(nameof(Placeholder)));
-                    break;
-                }
-            }
-            catch (OperationCanceledException) { }
         }
     }
 

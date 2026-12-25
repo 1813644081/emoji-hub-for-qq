@@ -108,6 +108,7 @@ internal static partial class Verification
             await ClickTests(dest,demo);
             await PackChecks.Run(dest,first,gif,sample.Sets);
             await FriendChecks.Run(dest,first,gif);
+            await SeriesChecks.Run(dest,first,gif,demo,many);
             var w1=new Window{ShowInTaskbar=false};var w2=new Window{ShowInTaskbar=false};
             using(var k2=new Hotkeys(w2,_=>{}))
             {

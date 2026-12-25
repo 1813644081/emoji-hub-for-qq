@@ -189,7 +189,7 @@ public partial class PanelWindow
         await window.Reload();
         window.Banner(false);
         await PackChecks.Render(body, 670, 504, Path.Combine(dest, "拖入群友表情.png"));
-        Check(window.DropTitle.Text.Contains("群友表情包"), "picture drag banner names fixed destination");
+        Check(window.DropTitle.Text.Contains("选择保存系列") && window.DropHint.Text.Contains("新建"), "picture drag offers a destination before storage");
         window.DropBanner.Visibility = Visibility.Collapsed;
         await window.ShowFriends();
         await PackChecks.Render(body, 670, 504, Path.Combine(dest, "群友空目录.png"));
@@ -206,7 +206,7 @@ public partial class PanelWindow
               window.target == null && window.state.Recent.Count == 0,
               "save switches from search to the group series without affecting other sets, outgoing target or recents");
         window.draggingSticker = true;
-        Check(!window.AcceptPictures(Desktop.ForFile(png)), "returning an outgoing drag to the same panel cannot import it");
+        Check(!window.AcceptPictures(Desktop.ForFile(png)), "ignore implicit clipboard input while dragging a sticker");
         window.draggingSticker = false;
         await window.Collect(PictureTransfer.Capture(Desktop.ForFile(gif)));
         Check(window.result.Count == 1 && window.MessageText.Text.Contains("已有"), "feedback on repeat drop");

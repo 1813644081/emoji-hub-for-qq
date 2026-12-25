@@ -81,6 +81,8 @@ public partial class PanelWindow
     {
         var menu=Pop(owner,true);
         menu.Items.Add(Entry("打开「"+g.Name+"」",()=>ChooseSeries(g)));
+        menu.Items.Add(Entry("编辑系列…",()=>_=SeriesDialogFlow(edit:g)));
+        menu.Items.Add(Entry("新建系列…     Ctrl+N",()=>_=SeriesDialogFlow()));
         menu.Items.Add(Entry(state.PinnedSeries.Contains(g.Id,Profile.Case)?"取消置顶":"置顶系列",()=>Pin(g)));
         menu.Items.Add(new Separator());
         if(g.Pictures.Count>0)menu.Items.Add(Entry("导出此系列为 ZIP…",()=>_=Share(false,preferred:g)));
@@ -103,8 +105,12 @@ public partial class PanelWindow
     void MoreActions(object sender,RoutedEventArgs e)
     {
         var menu=Pop(MoreBtn,false);
-        menu.Items.Add(Entry("保存剪贴板表情     Ctrl+V",()=>PasteFriend(true)));
-        menu.Items.Add(Entry("群友表情包     Ctrl+J",()=>_=ShowFriends()));
+        menu.Items.Add(Entry("添加表情图片…",()=>AddImageFiles()));
+        menu.Items.Add(Entry("保存剪贴板表情…     Ctrl+V",()=>PasteFriend(true)));
+        menu.Items.Add(Entry(state.InboxName+"     Ctrl+J",()=>_=ShowFriends()));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Entry("新建系列…     Ctrl+N",()=>_=SeriesDialogFlow()));
+        if(active!=null&&!gallery&&!searching)menu.Items.Add(Entry("编辑当前系列…     F2",()=>_=SeriesDialogFlow(edit:active)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Entry("导入 ZIP 表情包…     Ctrl+I",()=>_=Share(true)));
         menu.Items.Add(Entry("导出 ZIP 表情包…     Ctrl+E",()=>_=Share(false)));

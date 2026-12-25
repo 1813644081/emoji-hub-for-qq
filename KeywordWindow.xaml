@@ -1,0 +1,50 @@
+<Window x:Class="Kiku.KeywordWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="设置自定义关键词" Icon="icon.ico"
+        Width="452" MinWidth="384" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" Background="White" Foreground="{StaticResource Ink}" FontFamily="Microsoft YaHei UI"
+        FontSize="13" UseLayoutRounding="True">
+  <StackPanel Margin="22,18,22,16">
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border CornerRadius="12" Width="68" Height="68" Background="#F2F4F7" Padding="3">
+        <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+      </Border>
+      <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+        <TextBlock x:Name="Caption" FontSize="16" FontWeight="DemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="SeriesName" Style="{StaticResource Note}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+    </Grid>
+    <DockPanel Margin="0,18,0,7">
+      <TextBlock DockPanel.Dock="Right" x:Name="WordCount" Style="{StaticResource Note}"/>
+      <TextBlock FontWeight="DemiBold" Text="这张表情的关键词"/>
+    </DockPanel>
+    <Border BorderThickness="1" CornerRadius="8" Padding="11,0">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+          <Setter Property="Background" Value="#F6F7F9"/>
+          <Style.Triggers>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+              <Setter Property="BorderBrush" Value="#D66F88"/>
+              <Setter Property="Background" Value="White"/>
+            </Trigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+      <Grid Height="40">
+        <TextBlock x:Name="Example" Text="例如  摸鱼、下班、开心" Foreground="#858B94" IsHitTestVisible="False"/>
+        <TextBox x:Name="Words" TextChanged="Changed" AutomationProperties.Name="自定义关键词" FontSize="14"/>
+      </Grid>
+    </Border>
+    <TextBlock Style="{StaticResource Note}" Margin="0,7,0,0" Text="用空格、逗号或顿号分隔。保存后可按 Ctrl + F 搜索。" TextWrapping="Wrap"/>
+    <ScrollViewer Margin="0,11,0,0" MaxHeight="78" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <WrapPanel x:Name="Tags"/>
+    </ScrollViewer>
+    <TextBlock x:Name="Problem" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{StaticResource Berry}"/>
+    <DockPanel Margin="0,15,0,0" LastChildFill="False">
+      <Button Content="清空关键词" x:Name="Clear" Foreground="{StaticResource Berry}" Padding="0,6,7,6" DockPanel.Dock="Left" Click="ClearClick" Focusable="True"/>
+      <Button Content="保存" IsDefault="True" Style="{StaticResource Accent}" MinWidth="80" Click="SaveClick" DockPanel.Dock="Right" Focusable="True"/>
+      <Button Content="取消" IsCancel="True" Margin="0,0,9,0" DockPanel.Dock="Right" Focusable="True"/>
+    </DockPanel>
+  </StackPanel>
+</Window>

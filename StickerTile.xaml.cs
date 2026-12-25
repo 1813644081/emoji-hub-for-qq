@@ -26,8 +26,9 @@ public partial class StickerTile:UserControl
     public StickerTile()
     {
         InitializeComponent();
-        MouseEnter+=(_,_)=>{held=false;Paint();StartMotion();Hover?.Invoke(Item);};MouseLeave+=(_,_)=>{held=false;Paint();StopMotion();Hover?.Invoke(null);};
-        Unloaded+=(_,_)=>StopMotion();
+        MouseEnter+=(_,_)=>{Paint();StartMotion();Hover?.Invoke(Item);};MouseLeave+=(_,_)=>{Paint();StopMotion();Hover?.Invoke(null);};
+        PickArea.LostMouseCapture+=(_,_)=>held=false;
+        Unloaded+=(_,_)=>{ResetPointer();StopMotion();};
         play.Tick+=(_,_)=>{
             if(animation==null||!IsMouseOver){StopMotion();return;}
             index=(index+1)%animation.Images.Count;Photo.Source=animation.Images[index];play.Interval=TimeSpan.FromMilliseconds(animation.Intervals[index]);
@@ -46,7 +47,7 @@ public partial class StickerTile:UserControl
     internal void Release()
     {
         if(Item!=null&&IsMouseOver)Hover?.Invoke(null);
-        held=false;StopMotion();imageToken?.Cancel();imageToken?.Dispose();imageToken=null;Photo.Source=null;still=null;Item=null;
+        ResetPointer();StopMotion();imageToken?.Cancel();imageToken?.Dispose();imageToken=null;Photo.Source=null;still=null;Item=null;
     }
     internal void StopMotion()
     {
@@ -74,6 +75,7 @@ public partial class StickerTile:UserControl
         if(!same&&IsMouseOver)Hover?.Invoke(s);
         System.Windows.Automation.AutomationProperties.SetHelpText(this,s.Tooltip+(string.IsNullOrWhiteSpace(note)?"":"\n关键词  "+note));
         System.Windows.Automation.AutomationProperties.SetName(this,s.Name+" "+s.Caption);
+        PickArea.ToolTip=string.IsNullOrWhiteSpace(note)?null:new TextBlock{Text="关键词  "+note,MaxWidth=320,TextWrapping=TextWrapping.Wrap};
         if(same)return;
         imageToken=new();var token=imageToken.Token;Unavailable.Visibility=Visibility.Collapsed;
         try
@@ -87,17 +89,38 @@ public partial class StickerTile:UserControl
         catch(OperationCanceledException){}
     }
     internal bool HasPreview=>still!=null;
-    void Down(object sender,MouseButtonEventArgs e){if(e.ClickCount==1){held=true;down=e.GetPosition(this);}e.Handled=true;}
+    void ResetPointer()
+    {
+        held=false;
+        if(PickArea.IsMouseCaptured)PickArea.ReleaseMouseCapture();
+    }
+    bool IsDrag(Point p)=>Math.Abs(p.X-down.X)>=SystemParameters.MinimumHorizontalDragDistance ||
+                          Math.Abs(p.Y-down.Y)>=SystemParameters.MinimumVerticalDragDistance;
+    void Down(object sender,MouseButtonEventArgs e)
+    {
+        if(e.ClickCount==1&&Item!=null)
+        {
+            down=e.GetPosition(PickArea);
+            // Keep receiving moves even when a quick flick has already left the tile.
+            held=PickArea.CaptureMouse();
+        }
+        e.Handled=true;
+    }
     void MovePointer(object sender,MouseEventArgs e)
     {
-        if(!held||e.LeftButton!=MouseButtonState.Pressed||Item==null)return;
-        var delta=e.GetPosition(this)-down;
-        if(Math.Abs(delta.X)<SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y)<SystemParameters.MinimumVerticalDragDistance)return;
-        held=false;Drag?.Invoke(Item);
+        if(!held)return;
+        if(e.LeftButton!=MouseButtonState.Pressed||Item==null){ResetPointer();return;}
+        if(!IsDrag(e.GetPosition(PickArea)))return;
+        ResetPointer();
+        Drag?.Invoke(Item);
     }
     void Up(object sender,MouseButtonEventArgs e)
     {
-        if(held&&Item!=null){held=false;SelectItem?.Invoke(Item);}e.Handled=true;
+        var point=e.GetPosition(PickArea);
+        bool pick=held&&!IsDrag(point)&&new Rect(PickArea.RenderSize).Contains(point);
+        ResetPointer();
+        if(pick&&Item!=null)SelectItem?.Invoke(Item);
+        e.Handled=true;
     }
     void StarClick(object sender,RoutedEventArgs e){if(Item!=null)StarItem?.Invoke(Item);e.Handled=true;}
     void MenuClick(object sender,MouseButtonEventArgs e){if(Item!=null)ShowMenu?.Invoke(Item,this);e.Handled=true;}

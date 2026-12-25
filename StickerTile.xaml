@@ -1,7 +1,7 @@
 <UserControl x:Class="Kiku.StickerTile" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Focusable="False" UseLayoutRounding="True" Margin="1" Cursor="Hand">
  <Border x:Name="Frame" Background="Transparent" BorderThickness="1.5" BorderBrush="Transparent" CornerRadius="10">
   <Grid>
-   <Grid x:Name="PickArea" Background="Transparent" MouseLeftButtonDown="Down" MouseLeftButtonUp="Up" MouseMove="MovePointer" MouseRightButtonUp="MenuClick">
+   <Grid x:Name="PickArea" Background="Transparent" ToolTipService.InitialShowDelay="850" MouseLeftButtonDown="Down" MouseLeftButtonUp="Up" MouseMove="MovePointer" MouseRightButtonUp="MenuClick">
     <Image x:Name="Photo" Stretch="Uniform" Margin="3" RenderOptions.BitmapScalingMode="HighQuality"/>
     <TextBlock x:Name="Unavailable" Text="无法预览" HorizontalAlignment="Center" Visibility="Collapsed" Style="{StaticResource Note}"/>
    </Grid>

@@ -32,7 +32,7 @@
      </StackPanel>
      <TextBlock HorizontalAlignment="Right" Style="{StaticResource Note}" Text="移出后仍保留原文件"/>
     </Grid>
-    <TextBlock Text="拖入图片或按 Ctrl + V 保存到「群友表情包」。按 Ctrl + J 打开该系列，按 F5 刷新表情库。" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,9,0,4"/>
+    <TextBlock Text="拖入图片或按 Ctrl + V 选择系列。Ctrl + N 新建，F2 编辑，Ctrl + J 打开默认收集系列。右键点表情可设置自定义关键词。" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,9,0,4"/>
    </StackPanel>
   </ScrollViewer>
   <DockPanel Grid.Row="1" LastChildFill="False" Margin="0,12,0,0">

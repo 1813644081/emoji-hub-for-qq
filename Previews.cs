@@ -83,7 +83,7 @@ internal static class Previews
         }
         finally{Workers.Release();}
     }
-    static BitmapSource? Decode(Stream stream, out string? format)
+    internal static BitmapSource? Decode(Stream stream, out string? format)
     {
         format=null;
         try

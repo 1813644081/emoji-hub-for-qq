@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -33,23 +34,34 @@ public partial class PanelWindow
         return [];
     }
 
-    void Banner(bool zip)
+    void Banner(bool zip, Series? preferred = null)
     {
-        DropTitle.Text = zip ? "松开以预览表情包" : "松开保存到群友表情包";
-        DropHint.Text = zip ? "确认选择后再导入，同名系列会保留两份" : "复制原图，自动跳过重复表情";
+        bool showGallery = !zip && gallery;
+        Grid.SetRowSpan(DropBanner, zip ? 4 : showGallery ? 1 : 3);
+        DropHero.Visibility = showGallery ? Visibility.Collapsed : Visibility.Visible;
+        GalleryDropHint.Visibility = showGallery ? Visibility.Visible : Visibility.Collapsed;
+        if (showGallery) GalleryDropHint.Text = preferred == null
+            ? "松开后选择或新建系列   ·   拖到封面可预选"
+            : $"松开后预选「{preferred.Name}」，确认后才会保存";
+        DropTitle.Text = zip ? "松开以预览表情包" : "松开后选择保存系列";
+        DropHint.Text = zip ? "确认选择后再导入，同名系列会保留两份" : preferred == null ? "可新建系列，确认后才会保存" : $"将预选「{preferred.Name}」，可改选其他系列";
         DropBanner.Visibility = Visibility.Visible;
     }
+
+    Series? DropDestination(DragEventArgs e) =>
+        DestinationAt(e.OriginalSource as DependencyObject) ??
+        DestinationAt(InputHitTest(e.GetPosition(this)) as DependencyObject);
 
     void OverPanel(object sender, DragEventArgs e)
     {
         dragVersion++;
         bool zip = ZipDrops(e.Data).Length != 0;
-        bool pictures = !zip && !draggingSticker && PictureTransfer.CanTake(e.Data);
+        bool pictures = !zip && PictureTransfer.CanTake(e.Data);
         if (!zip && !pictures && !HasFiles(e.Data)) return;
-        bool copy = CanShare && !draggingSticker && (e.AllowedEffects & DragDropEffects.Copy) != 0 && (zip || pictures);
+        bool copy = CanShare && (e.AllowedEffects & DragDropEffects.Copy) != 0 && (zip || pictures);
         e.Effects = copy ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
-        if (copy) Banner(zip);
+        if (copy) Banner(zip, zip ? null : DropDestination(e));
         else DropBanner.Visibility = Visibility.Collapsed;
     }
 
@@ -71,10 +83,10 @@ public partial class PanelWindow
         if (files.Length == 0 && !HasFiles(e.Data) && !PictureTransfer.CanTake(e.Data)) return;
         e.Handled = true;
         e.Effects = DragDropEffects.None;
-        if (draggingSticker || !CanShare || (e.AllowedEffects & DragDropEffects.Copy) == 0) return;
+        if (!CanShare || (e.AllowedEffects & DragDropEffects.Copy) == 0) return;
         if (files.Length == 0)
         {
-            if (AcceptPictures(e.Data)) e.Effects = DragDropEffects.Copy;
+            if (AcceptPictures(e.Data, DropDestination(e), panelDrop: true)) e.Effects = DragDropEffects.Copy;
             else FriendMessage("请单独拖入图片或 ZIP 表情包", true);
             return;
         }

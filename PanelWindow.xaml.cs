@@ -121,7 +121,7 @@ public partial class PanelWindow : Window
             boundShortcut=1;hotReady=true;
         }
         var hot=hotReady?ActiveKeys:"快捷键已被占用";
-        MoreBtn.ToolTip="群友表情、导入、导出和设置   ·   "+hot;
+        MoreBtn.ToolTip="新建系列、添加表情、导入导出和设置   ·   "+hot;
         if(tray!=null)tray.Text="表情快发  ·  "+hot;
         DefaultStatus();
     }
@@ -269,8 +269,8 @@ public partial class PanelWindow : Window
         if(initial){FilterNow();Notice("正在读取表情…",false,true);}
         try
         {
-            var extras=state.Folders.ToArray();var pins=state.PinnedSeries.ToArray();
-            var scan=await Task.Run(()=>Library.Scan(data,extras,pins,token),token);
+            var extras=state.Folders.ToArray();var pins=state.PinnedSeries.ToArray();var info=state.Info();
+            var scan=await Task.Run(()=>Library.Scan(data,extras,pins,token,info),token);
             if(token.IsCancellationRequested||quitting||id!=loadId)return;
             var current=restoreId??(initial?state.LastSeries:active?.Id);
             restoreId=null;
@@ -351,7 +351,7 @@ public partial class PanelWindow : Window
         bool prompt=searching||gallery;
         QueryBox.Opacity=prompt?1:0;QueryBox.IsHitTestVisible=prompt;
         MainTitle.Visibility=prompt?Visibility.Collapsed:Visibility.Visible;
-        Prompt.Text=gallery?"搜索系列名或角色别名":"搜索所有表情、系列或关键词";
+        Prompt.Text=gallery?"搜索系列名、别名或关键词":"搜索所有表情、系列或关键词";
         Prompt.Visibility=Search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
         QueryCount.Text=gallery?groupResults.Count.ToString("N0")+" 个系列":result.Count.ToString("N0")+" 张";
         var isHome=!prompt&&active==null&&tab==Filter.All;
@@ -361,10 +361,12 @@ public partial class PanelWindow : Window
         ContentGrid.Opacity=gallery?0:1;ContentGrid.IsHitTestVisible=!gallery;
         Section.Text=active?.Name??(tab switch{Filter.Stars=>"收藏表情",Filter.Recent=>"最近表情",_=>showRecents?"最近表情":"全部表情"});
         Section.ToolTip=Section.Text;
-        Section.MaxWidth=Math.Clamp(CanvasRoot.ActualWidth*.36,100,305);
+        double w=CanvasRoot.ActualWidth;
+        Section.MaxWidth=Math.Clamp(Math.Min(w*.36,w-358),76,305);
         Count.Text=(showRecents?recents.Count:result.Count).ToString("N0");
         AllCount.Text=items.Count.ToString("N0");
-        PinBtn.Visibility=active!=null?Visibility.Visible:Visibility.Collapsed;
+        PinBtn.Visibility=EditBtn.Visibility=active!=null?Visibility.Visible:Visibility.Collapsed;
+        EditBtn.IsEnabled=!loading;
         bool pinned=active!=null&&state.PinnedSeries.Contains(active.Id,Profile.Case);
         PinBtn.Foreground=pinned?Brushes.RoyalBlue:BrushOf("Muted");
         PinBtn.Content=pinned?"\uE840":"\uE718";PinBtn.ToolTip=pinned?"取消置顶":"置顶这个系列";
@@ -446,27 +448,30 @@ public partial class PanelWindow : Window
         EmptyImport.Visibility=!loading&&items.Count==0&&!searching&&!gallery&&tab==Filter.All?Visibility.Visible:Visibility.Collapsed;
         EmptyButton.Visibility=loading?Visibility.Collapsed:Visibility.Visible;
         bool emptySeries=active!=null&&!searching&&!gallery;
-        bool friends=emptySeries&&Profile.Case.Equals(active!.Id,FriendCollection.Id);
+        bool friends=emptySeries&&Profile.Case.Equals(active!.Id,state.InboxId);
         EmptyIcon.Text=gallery||searching?"\uE721":emptySeries?"\uE8B9":tab==Filter.Stars?"\uEB51":tab==Filter.Recent?"\uE81C":"\uE8B7";
-        EmptyButton.Content=gallery||searching?"返回":friends?"保存剪贴板表情":emptySeries?"打开系列文件夹":items.Count==0?"打开 data 文件夹":"查看全部表情";
+        EmptyButton.Content=gallery||searching?"返回":friends?"保存剪贴板表情…":
+            emptySeries?"添加表情图片…":tab!=Filter.All?"查看全部表情":groups.Count==0?"新建系列…":"添加表情图片…";
         (EmptyTitle.Text,EmptyNote.Text)=loading?("正在读取表情…",""):
-            gallery&&groups.Count==0?("还没有系列","在 data 下添加一个文件夹，就会出现在这里。"):
+            gallery&&groups.Count==0?("还没有系列","按 Ctrl + N 新建系列，或拖入一张图片开始。"):
             gallery?("没有匹配的系列","可以试试更短的系列名。"):
             searching?("没有匹配的表情","试试其他关键词，或按 Esc 返回。"):
-            friends?("把群友的表情拖到这里","也可以在 QQ 里复制表情，再回到面板按 Ctrl + V。"):
-            emptySeries?(active!.Pictures.Count==0?"这个系列还没有表情":"暂无表情",active.InData?"把表情图片放进 emotion 子文件夹。\n同级的 preview 图片会显示在底栏。":"在这个文件夹里添加图片后按 F5 刷新。"):
+            friends?("把表情拖到这里","也可以在 QQ 里复制表情，再回到面板按 Ctrl + V。"):
+            emptySeries?("这个系列还没有表情","拖入表情并选择这个系列，或按 Ctrl + V 添加。\n点击标题旁的铅笔可更换封面。"):
             tab==Filter.Stars?("还没有收藏","右键点击表情，选择「加入收藏」。"):
             tab==Filter.Recent?("还没有使用记录","用过的表情会出现在这里。"):
 
-            groups.Count==0?("添加第一个系列","拖入图片或按 Ctrl + V，保存到「群友表情包」。\n也可以拖入 ZIP 或选择文件导入整个系列。"):
-            ("还没有可用表情","选择下方的系列，将图片放进它的 emotion 文件夹。");
+            groups.Count==0?("添加第一个系列","拖入图片或按 Ctrl + V，可选择已有系列或新建。\n也可以拖入 ZIP 导入整个系列。"):
+            ("还没有可用表情","拖入图片，选择要保存到的系列。");
     }
     void EmptyAction(object sender,RoutedEventArgs e)
     {
         if(gallery||searching)ExitSearch();
-        else if(Profile.Case.Equals(active?.Id,FriendCollection.Id))PasteFriend(true);
-        else if(active!=null||items.Count==0)OpenLocation(sender,e);
-        else Select(Filter.All);
+        else if(Profile.Case.Equals(active?.Id,state.InboxId))PasteFriend(true);
+        else if(active!=null)AddImageFiles(active);
+        else if(tab!=Filter.All)Select(Filter.All);
+        else if(groups.Count==0)_=SeriesDialogFlow();
+        else AddImageFiles();
     }
     void ScrollRows(int n){cursor=-1;firstRow=Math.Clamp(firstRow+n,0,MaxRow);Paint();}
     void ScrollWheel(object sender,MouseWheelEventArgs e)

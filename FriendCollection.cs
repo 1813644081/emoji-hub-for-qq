@@ -32,16 +32,16 @@ internal static class FriendCollection
     internal const string Name = "群友表情包";
     internal const string Id = "data/" + Name;
 
-    static void EnsureDirectory(string path)
+    internal static void EnsureDirectory(string path)
     {
         var info = Directory.CreateDirectory(path);
         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("群友表情包目录是链接，请换成普通文件夹。");
+            throw new IOException("系列目录是链接，请换成普通文件夹。");
     }
 
-    internal static string Ensure(string data)
+    internal static string Ensure(string data, string name = Name)
     {
-        string root = Path.Combine(data, Name);
+        string root = PackFiles.Under(data, PackFiles.Part(name));
         string payload = Path.Combine(root, "emotion");
         EnsureDirectory(data);
         EnsureDirectory(root);
@@ -55,7 +55,7 @@ internal static class FriendCollection
         readonly ILookup<long, FileInfo> bySize;
         readonly Dictionary<long, Dictionary<string, string>> indexed = new();
 
-        public Contents(string directory)
+        public Contents(string directory, bool flat)
         {
             var options = new EnumerationOptions
             {
@@ -64,7 +64,8 @@ internal static class FriendCollection
                 RecurseSubdirectories = true,
                 MaxRecursionDepth = 32
             };
-            bySize = new DirectoryInfo(directory).EnumerateFiles("*", options).ToLookup(file => file.Length);
+            bySize = new DirectoryInfo(directory).EnumerateFiles("*", options)
+                .Where(file => !flat || !Library.IsCover(file.Name)).ToLookup(file => file.Length);
         }
 
         public Dictionary<string, string> OfSize(long size)
@@ -107,7 +108,7 @@ internal static class FriendCollection
         }
     }
 
-    static bool Gif(PictureSource source)
+    internal static bool Gif(PictureSource source)
     {
         try
         {
@@ -141,9 +142,12 @@ internal static class FriendCollection
         catch (ArgumentException) { return null; }
     }
 
-    internal static CollectionResult Save(string data, PictureOffer input)
+    internal static CollectionResult Save(string data, PictureOffer input) =>
+        SaveTo(Path.Combine(data, Name), input, () => Ensure(data), true);
+
+    internal static CollectionResult SaveTo(string root, PictureOffer input, Func<string> destination,
+                                            bool autoCover, Action<string>? created = null)
     {
-        string root = Path.Combine(data, Name);
         string? payload = null, focus = null;
         int saved = 0, repeats = 0, skipped = input.Rejected, bitmaps = 0;
         long total = 0;
@@ -172,9 +176,10 @@ internal static class FriendCollection
             total += bytes.Length;
             if (payload == null)
             {
-                payload = Ensure(data);
-                contents = new Contents(payload);
-                needsCover = !Directory.EnumerateFiles(root).Any(Library.IsCover);
+                payload = destination();
+                contents = new Contents(payload, Profile.Case.Equals(payload, root));
+                needsCover = autoCover && !Directory.EnumerateFiles(root).Any(f => Library.IsCover(f) &&
+                    (File.GetAttributes(f) & FileAttributes.ReparsePoint) == 0 && Previews.Inspect(f) != null);
             }
             string hash = Convert.ToHexString(SHA256.HashData(bytes.GetBuffer().AsSpan(0, (int)bytes.Length)));
             var known = contents!.OfSize(bytes.Length);
@@ -190,6 +195,7 @@ internal static class FriendCollection
                 string target = Path.Combine(payload, stem + extension);
                 for (int n = 2; Path.Exists(target); n++) target = Path.Combine(payload, stem + "-" + n + extension);
                 Publish(root, target, bytes);
+                created?.Invoke(target);
                 known[hash] = target;
                 focus = target;
                 saved++;
@@ -197,7 +203,12 @@ internal static class FriendCollection
             }
             if (needsCover)
             {
-                try { Publish(root, Path.Combine(root, "preview" + extension), bytes); }
+                try
+                {
+                    string cover = Path.Combine(root, "preview" + extension);
+                    Publish(root, cover, bytes);
+                    created?.Invoke(cover);
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { coverFailed = true; }
                 needsCover = false;
             }

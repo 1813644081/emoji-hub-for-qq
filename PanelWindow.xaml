@@ -33,11 +33,12 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <Grid>
      <Grid x:Name="MainTitle" Margin="4,0,6,0">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <TextBlock x:Name="Section" FontWeight="DemiBold" Text="全部表情" Foreground="#353A42" FontSize="15" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
       <TextBlock x:Name="Count" Grid.Column="1" Foreground="#858B94" FontFamily="Segoe UI" FontSize="13" Margin="9,1,6,0"/>
       <Button Grid.Column="2" x:Name="PinBtn" Style="{StaticResource Small}" Visibility="Collapsed" Content="&#xE718;" ToolTip="置顶这个系列" Click="PinCurrent"/>
-      <TextBlock Grid.Column="3" x:Name="Status" Style="{StaticResource Note}" Margin="10,0,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
+      <Button Grid.Column="3" x:Name="EditBtn" Style="{StaticResource Small}" Visibility="Collapsed" Content="&#xE70F;" ToolTip="编辑系列   F2" AutomationProperties.Name="编辑当前系列" Click="EditCurrent"/>
+      <TextBlock Grid.Column="4" x:Name="Status" Style="{StaticResource Note}" Margin="10,0,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
      </Grid>
      <Border x:Name="QueryBox" CornerRadius="9" Background="#F1F3F5" Margin="0,4,8,4" Opacity="0" IsHitTestVisible="False">
       <Grid Margin="10,0,4,0">
@@ -53,7 +54,7 @@
     <StackPanel Orientation="Horizontal" Grid.Column="1" VerticalAlignment="Center">
      <Button x:Name="RecentTab" Style="{StaticResource Small}" Content="&#xE81C;" Tag="2" ToolTip="最近使用   Ctrl+3" AutomationProperties.Name="最近使用" Click="SelectTab"/>
      <Button x:Name="FolderBtn" Style="{StaticResource Small}" Content="&#xE8B7;" ToolTip="打开 data 文件夹" AutomationProperties.Name="打开表情目录" Click="OpenLocation"/>
-     <Button x:Name="MoreBtn" Style="{StaticResource Small}" Content="&#xE712;" FontSize="18" ToolTip="导入、导出、刷新和设置" AutomationProperties.Name="更多选项" Click="MoreActions"/>
+     <Button x:Name="MoreBtn" Style="{StaticResource Small}" Content="&#xE712;" FontSize="18" ToolTip="新建系列、添加表情、导入导出和设置" AutomationProperties.Name="更多选项" Click="MoreActions"/>
      <Button Style="{StaticResource Small}" Content="&#xE711;" FontSize="13.5" ToolTip="收起到系统托盘   Esc" AutomationProperties.Name="收起" Click="HideButton"/>
     </StackPanel>
    </Grid>
@@ -109,7 +110,10 @@
    </Border>
    <Border Grid.RowSpan="4" x:Name="DropBanner" Visibility="Collapsed" Panel.ZIndex="10"
            Background="#F5FFFFFF" Margin="5" CornerRadius="9" IsHitTestVisible="False">
-    <Grid Margin="10">
+    <Grid>
+     <TextBlock x:Name="GalleryDropHint" Visibility="Collapsed" HorizontalAlignment="Center"
+                Foreground="{StaticResource Berry}" FontWeight="DemiBold" Margin="16,0" TextTrimming="CharacterEllipsis"/>
+     <Grid x:Name="DropHero" Margin="10">
      <Rectangle Stroke="#D88498" StrokeThickness="1.6" StrokeDashArray="5 4" RadiusX="14" RadiusY="14" Fill="#44FFF3F6"/>
      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
       <Border Background="#FCEBF0" Width="64" Height="64" CornerRadius="19" HorizontalAlignment="Center">
@@ -118,8 +122,9 @@
              Data="M 1,19 V 24 Q 1,28 5,28 H 25 Q 29,28 29,24 V 19 M 15,1 V 19 M 7,11 L 15,19 L 23,11"/>
       </Border>
       <TextBlock x:Name="DropTitle" Text="松开以预览表情包" FontWeight="DemiBold" FontSize="19" TextAlignment="Center" Margin="0,15,0,7"/>
-      <TextBlock x:Name="DropHint" Style="{StaticResource Note}" Text="确认选择后再导入，同名系列会保留两份" TextAlignment="Center"/>
+      <TextBlock x:Name="DropHint" MaxWidth="360" TextTrimming="CharacterEllipsis" Style="{StaticResource Note}" Text="确认选择后再导入，同名系列会保留两份" TextAlignment="Center"/>
      </StackPanel>
+     </Grid>
     </Grid>
    </Border>
   </Grid>

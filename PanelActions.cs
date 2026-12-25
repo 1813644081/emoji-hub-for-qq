@@ -30,8 +30,9 @@ public partial class PanelWindow
         if(mod==ModifierKeys.Control)
         {
             if(e.Key==Key.V){e.Handled=e.IsRepeat||PasteFriend();return;}
+            if(e.Key==Key.N){e.Handled=true;if(!e.IsRepeat)_=SeriesDialogFlow();return;}
             if(e.Key==Key.J){e.Handled=true;if(!e.IsRepeat)_=ShowFriends();return;}
-            if(e.Key==Key.F){if(!gallery&&!searching)EnterSearch();else FocusQuery(true);e.Handled=true;return;}
+            if(e.Key==Key.F){if(!searching)EnterSearch();else FocusQuery(true);e.Handled=true;return;}
             if(e.Key==Key.G){ToggleIndex();e.Handled=true;return;}
             if(e.Key is Key.I or Key.E){e.Handled=true;if(!e.IsRepeat)_=Share(e.Key==Key.I);return;}
             if(e.Key==Key.OemComma){OpenOptions();e.Handled=true;return;}
@@ -41,6 +42,7 @@ public partial class PanelWindow
             if(e.Key==Key.Home||e.Key==Key.End){cursor=e.Key==Key.Home?0:VisibleCount-1;ShowCursor();e.Handled=true;return;}
         }
         if(mod!=ModifierKeys.None)return;
+        if(e.Key==Key.F2&&active!=null&&!gallery&&!searching){e.Handled=true;if(!e.IsRepeat)_=SeriesDialogFlow(edit:active);return;}
         if(e.Key==Key.F5){_=Reload();e.Handled=true;return;}
         if(e.Key is Key.PageUp or Key.PageDown){ScrollRows(e.Key==Key.PageUp?-rows:rows);e.Handled=true;return;}
         if(queryTimer.IsEnabled)FilterNow();
@@ -110,12 +112,12 @@ public partial class PanelWindow
         DropTarget();
         try
         {
-            draggingSticker=true;
+            localDrop=false;draggingSticker=true;
             var effect=DragDrop.DoDragDrop(this,Desktop.ForFile(s.Path),DragDropEffects.Copy);
-            if(effect.HasFlag(DragDropEffects.Copy)){state.Remember(s.Id);Save();if(tab==Filter.Recent||(active==null&&tab==Filter.All&&!gallery&&!searching))FilterNow(true);}
+            if(!localDrop&&effect.HasFlag(DragDropEffects.Copy)){state.Remember(s.Id);Save();if(tab==Filter.Recent||(active==null&&tab==Filter.All&&!gallery&&!searching))FilterNow(true);}
         }
         catch(Exception){Notice("无法拖动，可点图复制",true);}
-        finally{draggingSticker=false;}
+        finally{draggingSticker=false;localDrop=false;DropBanner.Visibility=Visibility.Collapsed;}
     }
     static MenuItem Entry(string title,Action action,bool selected=false)
     {
@@ -128,13 +130,15 @@ public partial class PanelWindow
     {
         var menu=Pop(sender,true);
         menu.Items.Add(Entry(state.Favorites.Contains(s.Id,Profile.Case)?"取消收藏":"加入收藏",()=>ToggleStar(s)));
+        menu.Items.Add(Entry("设置自定义关键词…",()=>EditNote(s)));
         menu.Items.Add(Entry("只复制原文件",()=>_=Pick(s,true)));
+        menu.Items.Add(Entry("复制到其他系列…",()=>{if(!AcceptPictures(Desktop.ForFile(s.Path)))FriendMessage("无法读取这张图，请刷新后重试",true);}));
         var group=groups.FirstOrDefault(g=>g.Pictures.Contains(s));
+        if(group!=null)menu.Items.Add(Entry("设为系列封面…",()=>_=SeriesDialogFlow(edit:group,suggested:s.Path)));
         if(group!=null&&(group!=active||searching))menu.Items.Add(Entry("查看系列「"+group.Name+"」",()=>ChooseSeries(group)));
         if(group!=null)menu.Items.Add(Entry(state.PinnedSeries.Contains(group.Id,Profile.Case)?"取消置顶系列":"置顶这个系列",()=>Pin(group)));
         if(group!=null)menu.Items.Add(Entry("导出所在系列为 ZIP…",()=>_=Share(false,preferred:group)));
         menu.Items.Add(Entry("搜索「"+s.Name+"」",()=>EnterSearch(s.Name)));
-        menu.Items.Add(Entry("编辑搜索关键词…",()=>EditNote(s)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Entry("打开所在文件夹",()=>Reveal(s.Path)));
         menu.IsOpen=true;
@@ -149,27 +153,24 @@ public partial class PanelWindow
         }
         catch{Notice("无法打开表情所在文件夹",true);}
     }
+    bool SaveStickerKeywords(Sticker sticker,string words)
+    {
+        var updated=state.Copy();
+        updated.SetKeywords(sticker.Id,words);
+        if(!store.Write(updated))return false;
+        state=updated;
+        return true;
+    }
     void EditNote(Sticker s)
     {
+        if(!CanShare)return;
         DropTarget();inDialog=true;
         try
         {
-            var input=new TextBox{Text=state.Notes.GetValueOrDefault(s.Id,""),Padding=new Thickness(10,7,10,7),FontSize=14,MaxLength=180};
-            var frame=new Border{Child=input,Background=Brushes.White,BorderBrush=BrushOf("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(7),Margin=new Thickness(0,9,0,8)};
-            var root=new StackPanel{Margin=new Thickness(20)};
-            var dialog=new Window{Title="编辑搜索关键词",WindowStartupLocation=WindowStartupLocation.CenterOwner,Owner=this,Width=420,SizeToContent=SizeToContent.Height,Background=BrushOf("Paper"),FontFamily=FontFamily,FontSize=13,ShowInTaskbar=false,Content=root,ResizeMode=ResizeMode.NoResize};
-            root.Children.Add(new TextBlock{Text=s.Name+"   ·   "+s.Caption,Style=(Style)FindResource("Title"),TextTrimming=TextTrimming.CharacterEllipsis});
-            root.Children.Add(frame);
-            root.Children.Add(new TextBlock{Text="多个关键词用空格分隔，原文件名保持不变",Style=(Style)FindResource("Note")});
-            var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,14,0,0)};
-            var cancel=new Button{Content="取消",IsCancel=true,Margin=new Thickness(0,0,8,0)};
-            var confirm=new Button{Content="保存",IsDefault=true,Style=(Style)FindResource("Accent")};
-            confirm.Click+=(_,_)=>dialog.DialogResult=true;
-            row.Children.Add(cancel);row.Children.Add(confirm);root.Children.Add(row);
-            dialog.ContentRendered+=(_,_)=>{input.Focus();input.SelectAll();};
+            var dialog=new KeywordWindow(s,state.Notes.GetValueOrDefault(s.Id,""),words=>SaveStickerKeywords(s,words)){Owner=this};
             if(dialog.ShowDialog()!=true)return;
-            if(string.IsNullOrWhiteSpace(input.Text))state.Notes.Remove(s.Id);else state.Notes[s.Id]=input.Text.Trim();
-            if(Save())Notice("已保存搜索关键词");FilterNow(true);
+            FilterNow(true);
+            FriendMessage(state.Notes.ContainsKey(s.Id)?"已保存自定义关键词   ·   Ctrl + F 搜索":"已清空这张表情的关键词");
         }
         finally{inDialog=false;FocusQuery(false);}
     }
