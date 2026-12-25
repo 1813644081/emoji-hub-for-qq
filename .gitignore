@@ -1,6 +1,8 @@
 # Local pictures, preferences and backups
 data/
 数据/
+.emoji-import-*/
+.表情快发-*.tmp
 *.bak
 *.new
 .env

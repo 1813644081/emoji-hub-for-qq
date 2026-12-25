@@ -105,6 +105,7 @@ internal static class Verification
             File.Copy(first,Path.Combine(root2,"preview.png"));
             Check(Library.Scan(root,[root2],[]).Items.Count==4,"legacy extra folder excludes its cover");
             await GuardTests();
+            await PackChecks.Run(dest,first,gif,sample.Sets);
             var w1=new Window{ShowInTaskbar=false};var w2=new Window{ShowInTaskbar=false};
             using(var k2=new Hotkeys(w2,_=>{}))
             {

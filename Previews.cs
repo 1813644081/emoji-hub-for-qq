@@ -27,12 +27,13 @@ internal static class Previews
         if(full||Probes.Count>18000)Probes.Clear();
     }
     static FileStream OpenShared(string path)=>new(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-    static string? Identify(FileStream s)
+    static string? Identify(Stream s, out int w, out int h)
     {
+        w=h=0;
         if(s.Length is <4 or >100_000_000)return null;
         var dec=BitmapDecoder.Create(s,BitmapCreateOptions.DelayCreation|BitmapCreateOptions.IgnoreColorProfile,BitmapCacheOption.None);
         if(dec.Frames.Count==0)return null;
-        int w=dec.Frames[0].PixelWidth,h=dec.Frames[0].PixelHeight;
+        w=dec.Frames[0].PixelWidth;h=dec.Frames[0].PixelHeight;
         if(w<=0||h<=0||(long)w*h>80_000_000)return null;
         return dec switch
         {
@@ -47,7 +48,7 @@ internal static class Previews
             var info=new FileInfo(path);long length=info.Length,ticks=info.LastWriteTimeUtc.Ticks;
             if(Probes.TryGetValue(path,out var prior)&&prior.Length==length&&prior.Ticks==ticks)return prior.Format;
             using var s=OpenShared(path);
-            var format=Identify(s);
+            var format=Identify(s,out _,out _);
             Probes[path]=new(length,ticks,format);return format;
         }
         catch(Exception){return null;}
@@ -82,27 +83,43 @@ internal static class Previews
         }
         finally{Workers.Release();}
     }
-    public static BitmapSource? Read(string path)
+    static BitmapSource? Decode(Stream stream, out string? format)
     {
+        format=null;
         try
         {
-            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-            if(stream.Length is <4 or >100_000_000)return null;
-            int w,h;
-            using(var s=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
-            {
-                var dec=BitmapDecoder.Create(s,BitmapCreateOptions.DelayCreation|BitmapCreateOptions.IgnoreColorProfile,BitmapCacheOption.None);
-                w=dec.Frames[0].PixelWidth;h=dec.Frames[0].PixelHeight;
-            }
-            if(w<=0||h<=0||(long)w*h>80_000_000)return null;
+            stream.Position=0;
+            var detected=Identify(stream,out int w,out int h);
+            if(detected==null)return null;
+            stream.Position=0;
             var img=new BitmapImage();
             img.BeginInit(); img.CacheOption=BitmapCacheOption.OnLoad;
             img.CreateOptions=BitmapCreateOptions.IgnoreColorProfile;
             if(w>=h)img.DecodePixelWidth=Math.Min(240,w);else img.DecodePixelHeight=Math.Min(240,h);
-            img.StreamSource=stream; img.EndInit(); img.Freeze(); return img;
+            img.StreamSource=stream; img.EndInit(); img.Freeze();
+            format=detected;
+            return img;
         }
         catch(Exception){return null;}
     }
+
+    public static BitmapSource? Read(string path)
+    {
+        try
+        {
+            using var stream=OpenShared(path);
+            return Decode(stream,out _);
+        }
+        catch(Exception){return null;}
+    }
+
+    // Validate compressed images in memory before writing any files to staging.
+    internal static string? Validate(Stream stream)
+    {
+        var image=Decode(stream,out string? format);
+        return image==null?null:format;
+    }
+
     internal record Motion(List<BitmapSource> Images,List<int> Intervals);
     public static Motion? MotionFor(string path,CancellationToken token)
     {

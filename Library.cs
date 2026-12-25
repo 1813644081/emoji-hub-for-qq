@@ -105,7 +105,7 @@ internal static partial class Library
         using var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Kiku.catalog")!;
         return JsonSerializer.Deserialize<Metadata>(s)!;
     });
-    [GeneratedRegex(@"^(\d{1,3})\s+(.+?)_(.+)$",RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^([0-9]{1,3})\s+(.+?)_(.+)$",RegexOptions.CultureInvariant)]
     private static partial Regex TitlePattern();
     public static string Fold(string s)=>s.Normalize(NormalizationForm.FormKC).ToLowerInvariant();
 
@@ -116,10 +116,12 @@ internal static partial class Library
     internal static readonly IComparer<string> Natural=Comparer<string>.Create((a,b)=>{
         var byNumber=StrCmpLogicalW(a,b);return byNumber==0?StringComparer.Ordinal.Compare(a,b):byNumber;
     });
-    static string SeriesTerms(string label)
+    internal static string SeriesTerms(string label)
     {
         var clean=Regex.Replace(label,@"^[0-9]+[ ._-]+","");
-        if(Names.Value.TryGetValue(clean,out var p))return Fold(label+" "+p.Terms+" "+p.Work);
+        if(!Names.Value.TryGetValue(clean,out var p))
+            Names.Value.TryGetValue(Regex.Replace(clean,@"(?: \(\d+\))+$",""),out p);
+        if(p!=null)return Fold(label+" "+p.Terms+" "+p.Work);
         return Fold(label);
     }
     internal static Sticker Make(string key,string name,string folderTerms,string file,string format)

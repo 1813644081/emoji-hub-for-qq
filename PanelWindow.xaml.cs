@@ -112,7 +112,7 @@ public partial class PanelWindow : Window
             boundShortcut=1;hotReady=true;
         }
         var hot=hotReady?ActiveKeys:"快捷键已被占用";
-        MoreBtn.ToolTip="设置与刷新   ·   "+hot;
+        MoreBtn.ToolTip="导入、导出和设置   ·   "+hot;
         if(tray!=null)tray.Text="表情快发  ·  "+hot;
         DefaultStatus();
     }
@@ -247,7 +247,8 @@ public partial class PanelWindow : Window
             if(id==loadId&&!quitting)
             {
                 loading=false;bool first=initial;initial=false;
-                FilterNow(!first);LayoutStrip(true);DefaultStatus();
+                FilterNow(!first);LayoutStrip(true);
+                if(manual||!statusTimer.IsEnabled)DefaultStatus();
             }
         }
     }
@@ -399,6 +400,7 @@ public partial class PanelWindow : Window
         }
         EmptyPanel.Visibility=VisibleCount==0?Visibility.Visible:Visibility.Collapsed;
         if(VisibleCount>0)return;
+        EmptyImport.Visibility=!loading&&items.Count==0&&!searching&&!gallery&&tab==Filter.All?Visibility.Visible:Visibility.Collapsed;
         EmptyButton.Visibility=loading?Visibility.Collapsed:Visibility.Visible;
         bool emptySeries=active!=null&&!searching&&!gallery;
         EmptyIcon.Text=gallery||searching?"\uE721":emptySeries?"\uE8B9":tab==Filter.Stars?"\uEB51":tab==Filter.Recent?"\uE81C":"\uE8B7";
@@ -411,7 +413,7 @@ public partial class PanelWindow : Window
             tab==Filter.Stars?("还没有收藏","右键点击表情，选择「加入收藏」。"):
             tab==Filter.Recent?("还没有使用记录","用过的表情会出现在这里。"):
 
-            groups.Count==0?("添加第一个系列","在 data 里新建一个系列文件夹，放入 preview 图片和 emotion 子文件夹。"):
+            groups.Count==0?("添加第一个系列","把 ZIP 表情包拖进窗口，或选择文件导入。\n也可以在 data 下建立系列文件夹。"):
             ("还没有可用表情","选择下方的系列，将图片放进它的 emotion 文件夹。");
     }
     void EmptyAction(object sender,RoutedEventArgs e)

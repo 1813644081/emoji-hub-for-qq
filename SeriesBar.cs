@@ -83,6 +83,7 @@ public partial class PanelWindow
         menu.Items.Add(Entry("打开「"+g.Name+"」",()=>ChooseSeries(g)));
         menu.Items.Add(Entry(state.PinnedSeries.Contains(g.Id,Profile.Case)?"取消置顶":"置顶系列",()=>Pin(g)));
         menu.Items.Add(new Separator());
+        if(g.Pictures.Count>0)menu.Items.Add(Entry("导出此系列为 ZIP…",()=>_=Share(false,preferred:g)));
         menu.Items.Add(Entry("打开系列文件夹",()=>OpenFolder(g.Folder)));
         if(!Profile.Case.Equals(g.ContentPath,g.Folder)&&Directory.Exists(g.ContentPath))
             menu.Items.Add(Entry("打开 emotion 文件夹",()=>OpenFolder(g.ContentPath)));
@@ -102,6 +103,9 @@ public partial class PanelWindow
     void MoreActions(object sender,RoutedEventArgs e)
     {
         var menu=Pop(MoreBtn,false);
+        menu.Items.Add(Entry("导入 ZIP 表情包…     Ctrl+I",()=>_=Share(true)));
+        menu.Items.Add(Entry("导出 ZIP 表情包…     Ctrl+E",()=>_=Share(false)));
+        menu.Items.Add(new Separator());
         menu.Items.Add(Entry("全部系列     Ctrl+G",ToggleIndex));
         menu.Items.Add(Entry("打开 data 文件夹",()=>OpenFolder(data)));
         menu.Items.Add(Entry("添加其他文件夹…     Ctrl+O",()=>AddFolder(this,e)));

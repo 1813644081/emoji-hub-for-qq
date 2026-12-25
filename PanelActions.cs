@@ -31,6 +31,7 @@ public partial class PanelWindow
         {
             if(e.Key==Key.F){if(!gallery&&!searching)EnterSearch();else FocusQuery(true);e.Handled=true;return;}
             if(e.Key==Key.G){ToggleIndex();e.Handled=true;return;}
+            if(e.Key is Key.I or Key.E){e.Handled=true;if(!e.IsRepeat)_=Share(e.Key==Key.I);return;}
             if(e.Key==Key.OemComma){OpenOptions();e.Handled=true;return;}
             if(e.Key is >=Key.D1 and <=Key.D3){Select((Filter)(e.Key-Key.D1));e.Handled=true;return;}
             if(e.Key==Key.D&&cursor>=0&&cursor<VisibleCount){if(gallery)Pin(groupResults[cursor]);else ToggleStar(result[cursor]);e.Handled=true;return;}
@@ -126,6 +127,7 @@ public partial class PanelWindow
         var group=groups.FirstOrDefault(g=>g.Pictures.Contains(s));
         if(group!=null&&(group!=active||searching))menu.Items.Add(Entry("查看系列「"+group.Name+"」",()=>ChooseSeries(group)));
         if(group!=null)menu.Items.Add(Entry(state.PinnedSeries.Contains(group.Id,Profile.Case)?"取消置顶系列":"置顶这个系列",()=>Pin(group)));
+        if(group!=null)menu.Items.Add(Entry("导出所在系列为 ZIP…",()=>_=Share(false,preferred:group)));
         menu.Items.Add(Entry("搜索「"+s.Name+"」",()=>EnterSearch(s.Name)));
         menu.Items.Add(Entry("编辑搜索关键词…",()=>EditNote(s)));
         menu.Items.Add(new Separator());
