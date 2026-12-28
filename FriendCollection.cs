@@ -50,7 +50,7 @@ internal static class FriendCollection
     }
 
     // Ignore filenames when comparing. This also recognizes files the user renamed.
-    sealed class Contents
+    internal sealed class Contents
     {
         readonly ILookup<long, FileInfo> bySize;
         readonly Dictionary<long, Dictionary<string, string>> indexed = new();
@@ -68,7 +68,7 @@ internal static class FriendCollection
                 .Where(file => !flat || !Library.IsCover(file.Name)).ToLookup(file => file.Length);
         }
 
-        public Dictionary<string, string> OfSize(long size)
+        Dictionary<string, string> OfSize(long size)
         {
             if (indexed.TryGetValue(size, out var hashes)) return hashes;
             hashes = new Dictionary<string, string>();
@@ -85,10 +85,31 @@ internal static class FriendCollection
             indexed.Add(size, hashes);
             return hashes;
         }
+
+        // Both drag-and-drop and QQ import use the same, content-based index.
+        internal string Save(string root, string payload, MemoryStream bytes, string extension,
+            string hash, Action<string>? created, out bool duplicate)
+        {
+            var known = OfSize(bytes.Length);
+            if (known.TryGetValue(hash, out string? existing) && File.Exists(existing))
+            {
+                duplicate = true;
+                return existing;
+            }
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+            string stem = stamp + "-" + hash[..12];
+            string target = Path.Combine(payload, stem + extension);
+            for (int n = 2; Path.Exists(target); n++) target = Path.Combine(payload, stem + "-" + n + extension);
+            Publish(root, target, bytes);
+            created?.Invoke(target);
+            known[hash] = target;
+            duplicate = false;
+            return target;
+        }
     }
 
     // The temporary file is outside emotion. The watcher cannot see a partial sticker.
-    static void Publish(string root, string destination, MemoryStream bytes)
+    internal static void Publish(string root, string destination, MemoryStream bytes)
     {
         string temp = Path.Combine(root, ".receiving-" + Guid.NewGuid().ToString("N") + ".tmp");
         bool owned = false;
@@ -182,22 +203,15 @@ internal static class FriendCollection
                     (File.GetAttributes(f) & FileAttributes.ReparsePoint) == 0 && Previews.Inspect(f) != null);
             }
             string hash = Convert.ToHexString(SHA256.HashData(bytes.GetBuffer().AsSpan(0, (int)bytes.Length)));
-            var known = contents!.OfSize(bytes.Length);
-            if (known.TryGetValue(hash, out string? existing) && File.Exists(existing))
+            var path = contents!.Save(root, payload, bytes, extension, hash, created, out bool duplicate);
+            if (duplicate)
             {
                 repeats++;
-                focus ??= existing;
+                focus ??= path;
             }
             else
             {
-                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-                string stem = stamp + "-" + hash[..12];
-                string target = Path.Combine(payload, stem + extension);
-                for (int n = 2; Path.Exists(target); n++) target = Path.Combine(payload, stem + "-" + n + extension);
-                Publish(root, target, bytes);
-                created?.Invoke(target);
-                known[hash] = target;
-                focus = target;
+                focus = path;
                 saved++;
                 if (bitmapOnly) bitmaps++;
             }

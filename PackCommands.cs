@@ -13,7 +13,7 @@ namespace Kiku;
 public partial class PanelWindow
 {
     int dragVersion;
-    bool CanShare => started && !inDialog && !busy && !quitting;
+    bool CanShare => started && !inDialog && !busy && !quitting && !qqWorking;
 
     static bool HasFiles(IDataObject input)
     {

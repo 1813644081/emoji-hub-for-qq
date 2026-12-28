@@ -1,0 +1,52 @@
+<Window x:Class="Kiku.QQFavoritesWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="QQ 收藏设置" Icon="icon.ico"
+        Width="486" MinWidth="404" Height="504" MinHeight="368" WindowStartupLocation="CenterOwner"
+        Background="White" Foreground="{StaticResource Ink}" ShowInTaskbar="False"
+        FontFamily="Microsoft YaHei UI" FontSize="13" UseLayoutRounding="True">
+  <Grid Margin="22,17,22,15" x:Name="Sheet">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Grid Margin="0,0,0,16">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border Width="48" Height="48" Background="#FCEBF0" CornerRadius="13" Margin="0,0,12,0">
+        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="23"
+                   HorizontalAlignment="Center" Foreground="{StaticResource Berry}" Text="&#xE896;"/>
+      </Border>
+      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <TextBlock FontSize="18" FontWeight="DemiBold" Text="导入 QQ 收藏"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" TextWrapping="Wrap"
+                   Text="首次导入本机已缓存的原图，以后只添加新图。"/>
+      </StackPanel>
+    </Grid>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,4,0">
+        <TextBlock Text="收藏来源" FontWeight="DemiBold" Margin="0,0,0,7"/>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <ComboBox x:Name="Accounts" AutomationProperties.Name="选择 QQ 账号" DisplayMemberPath="Title"
+                    VerticalContentAlignment="Center" SelectionChanged="AccountChanged" MinHeight="34"/>
+          <Button Grid.Column="1" Style="{StaticResource Outline}" Content="选择文件夹…" Margin="9,0,0,0" Click="Browse"/>
+        </Grid>
+        <TextBlock x:Name="Location" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        <TextBlock x:Name="Destination" TextWrapping="Wrap" Foreground="{StaticResource Teal}" Margin="0,7,0,0"/>
+        <CheckBox x:Name="Auto" Margin="0,14,0,13" Checked="AutoChanged" Unchecked="AutoChanged">
+          <TextBlock TextWrapping="Wrap" Text="表情快发运行时，自动导入 QQ 新缓存的收藏"/>
+        </CheckBox>
+        <Border Background="#F5F7FA" CornerRadius="10" Padding="14,12">
+          <StackPanel>
+            <TextBlock FontWeight="DemiBold" Text="还有表情没加载？"/>
+            <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="0,7,0,0" x:Name="Instructions"/>
+            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" LineHeight="19" Margin="0,6,0,0"
+                       Text="只读取 QQ 个人表情原图缓存，可能包含之前取消收藏的图片。不会同步删除。"/>
+          </StackPanel>
+        </Border>
+        <TextBlock x:Name="Problem" TextWrapping="Wrap" Foreground="{StaticResource Berry}" Margin="0,9,0,0" Visibility="Collapsed"/>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,13,0,0">
+      <Button Content="取消" IsCancel="True" Padding="14,6" Margin="0,0,10,0"/>
+      <Button x:Name="Confirm" Style="{StaticResource Accent}" Padding="17,6" IsDefault="True" Content="保存并导入" Click="Accept"/>
+    </StackPanel>
+  </Grid>
+</Window>

@@ -18,12 +18,21 @@ internal sealed class Hotkeys : IDisposable
         ("只用托盘图标",0,0)
     };
     const int HotId=0x4347;
+    const int ScrollId=0x4348;
+    readonly Action? scroll;
+    internal string? ScrollShortcut {get;}
     readonly nint handle; readonly HwndSource source; readonly Action<QQTarget?> pressed;
     bool active;
-    public Hotkeys(Window w,Action<QQTarget?> action)
+    public Hotkeys(Window w,Action<QQTarget?> action,Action? scroll = null)
     {
         pressed=action;handle=new WindowInteropHelper(w).EnsureHandle();
         source=HwndSource.FromHwnd(handle)!;source.AddHook(Hook);
+        this.scroll=scroll;
+        if(scroll!=null)
+        {
+            if(RegisterHotKey(handle,ScrollId,0x4003,0x49))ScrollShortcut="Ctrl + Alt + I";
+            else if(RegisterHotKey(handle,ScrollId,0x4003,0x77))ScrollShortcut="Ctrl + Alt + F8";
+        }
     }
     public bool Set(int choice)
     {
@@ -32,10 +41,16 @@ internal sealed class Hotkeys : IDisposable
         active=RegisterHotKey(handle,HotId,0x4000u|k.Flags,k.Key);
         return active;
     }
-    public void Dispose(){if(active)UnregisterHotKey(handle,HotId);active=false;source.RemoveHook(Hook);}
+    public void Dispose()
+    {
+        if(active)UnregisterHotKey(handle,HotId);
+        if(ScrollShortcut!=null)UnregisterHotKey(handle,ScrollId);
+        active=false;source.RemoveHook(Hook);
+    }
     nint Hook(nint hwnd,int msg,nint wp,nint lp,ref bool handled)
     {
         if(msg==0x0312 && wp==HotId){var t=Desktop.Capture();pressed(t);handled=true;}
+        if(msg==0x0312 && wp==ScrollId && ScrollShortcut!=null){scroll?.Invoke();handled=true;}
         return 0;
     }
     [DllImport("user32.dll",SetLastError=true)]static extern bool RegisterHotKey(nint h,int id,uint flags,uint key);
@@ -88,7 +103,7 @@ internal static class PasteGuard
         return host.Paste()?PasteOutcome.HandedOff:PasteOutcome.Failed;
     }
 }
-internal sealed class Desktop(nint panel) : IPasteHost
+internal sealed partial class Desktop(nint panel) : IPasteHost
 {
     [StructLayout(LayoutKind.Sequential)]struct Rect{public int L,T,R,B;}
     [StructLayout(LayoutKind.Sequential)]struct MonitorInfo{public int size;public Rect monitor,work;public int flags;}

@@ -72,7 +72,7 @@ public partial class PanelWindow : Window
         statusTimer.Tick+=(_,_)=>DefaultStatus();
         queryTimer.Tick+=(_,_)=>FilterNow();
         sizeTimer.Tick+=(_,_)=>Reflow();
-        fileTimer.Tick+=(_,_)=>{fileTimer.Stop();if(busy||inDialog){fileTimer.Start();return;}if(!quitting)_=Reload(false);};
+        fileTimer.Tick+=(_,_)=>{fileTimer.Stop();if(busy||inDialog||qqWorking){fileTimer.Start();return;}if(!quitting)_=Reload(false);};
         expiryTimer.Tick+=(_,_)=>{if(target!=null&&!PasteGuard.Eligible(target,true,Environment.TickCount64))DropTarget();};
         TextCompositionManager.AddPreviewTextInputStartHandler(Search,(_,_)=>composing=true);
         TextCompositionManager.AddPreviewTextInputHandler(Search,(_,_)=>composing=false);
@@ -91,12 +91,13 @@ public partial class PanelWindow : Window
         if(!testing)
         {
             desktop=new(new WindowInteropHelper(this).Handle);
-            hotkeys=new(this,FromKey);
+            hotkeys=new(this,FromKey,ToggleQQScroll);
             AttachTray();Watch();
         }
         started=true;ConfigureActivation();
         if(opening!=null)UsePreviousFocus(opening);
         RegisterShortcut();Reflow();_ = Reload();
+        InitializeQQImport();
         if(!testing){Activate();FocusQuery(true);}
     }
     void AttachTray()
@@ -180,7 +181,11 @@ public partial class PanelWindow : Window
     }
     void ExitApp()
     {
-        if(quitting||inDialog)return;quitting=true;session++;
+        if(quitting)return;
+        if(qqWorking){exitAfterQQ=true;qqCancellation?.Cancel();return;}
+        if(inDialog)return;
+        quitting=true;session++;
+        CloseQQImport();
         watcher?.Dispose();watcher=null;fileTimer.Stop();
         foreach(var t in recentTiles)t.Release();foreach(var icon in avatars.Concat(cards))icon.Release();
         loader?.Cancel();messageTimer.Stop();statusTimer.Stop();queryTimer.Stop();sizeTimer.Stop();expiryTimer.Stop();
@@ -362,7 +367,8 @@ public partial class PanelWindow : Window
         Section.Text=active?.Name??(tab switch{Filter.Stars=>"收藏表情",Filter.Recent=>"最近表情",_=>showRecents?"最近表情":"全部表情"});
         Section.ToolTip=Section.Text;
         double w=CanvasRoot.ActualWidth;
-        Section.MaxWidth=Math.Clamp(Math.Min(w*.36,w-358),76,305);
+        QQImportBtn.Visibility=w>=540?Visibility.Visible:Visibility.Collapsed;
+        Section.MaxWidth=Math.Clamp(Math.Min(w*.36,w-(w>=540?390:358)),76,305);
         Count.Text=(showRecents?recents.Count:result.Count).ToString("N0");
         AllCount.Text=items.Count.ToString("N0");
         PinBtn.Visibility=EditBtn.Visibility=active!=null?Visibility.Visible:Visibility.Collapsed;

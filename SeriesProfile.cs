@@ -37,6 +37,7 @@ internal sealed partial class Profile
     {
         try { PackFiles.Part(InboxName); }
         catch (InvalidDataException) { InboxName = FriendCollection.Name; }
+        CleanQQImports();
         SeriesKeywords = CleanMap(SeriesKeywords);
         ExtraNames = CleanMap(ExtraNames);
         foreach (string id in ExtraNames.Keys.ToArray())
@@ -83,6 +84,8 @@ internal sealed partial class Profile
             string Remap(string s) => s.StartsWith(oldKey, StringComparison.OrdinalIgnoreCase)
                 ? newKey + s[oldKey.Length..] : s;
             if (Case.Equals(InboxId, source.Id)) InboxName = name;
+            foreach (var link in QQImports)
+                if (Case.Equals(link.Name, source.Name)) link.Name = name;
             Favorites = Favorites.Select(Remap).Distinct(Case).ToList();
             Recent = Recent.Select(Remap).Distinct(Case).ToList();
             var changed = Notes.Where(pair => pair.Key.StartsWith(oldKey, StringComparison.OrdinalIgnoreCase)).ToArray();

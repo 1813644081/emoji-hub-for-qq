@@ -53,6 +53,7 @@
     </Grid>
     <StackPanel Orientation="Horizontal" Grid.Column="1" VerticalAlignment="Center">
      <Button x:Name="RecentTab" Style="{StaticResource Small}" Content="&#xE81C;" Tag="2" ToolTip="最近使用   Ctrl+3" AutomationProperties.Name="最近使用" Click="SelectTab"/>
+     <Button x:Name="QQImportBtn" Style="{StaticResource Small}" Content="&#xE896;" ToolTip="导入 QQ 收藏   Ctrl+Shift+I" AutomationProperties.Name="导入 QQ 收藏" Click="ImportQQClick" PreviewMouseRightButtonUp="QQSettingsClick"/>
      <Button x:Name="FolderBtn" Style="{StaticResource Small}" Content="&#xE8B7;" ToolTip="打开 data 文件夹" AutomationProperties.Name="打开表情目录" Click="OpenLocation"/>
      <Button x:Name="MoreBtn" Style="{StaticResource Small}" Content="&#xE712;" FontSize="18" ToolTip="新建系列、添加表情、导入导出和设置" AutomationProperties.Name="更多选项" Click="MoreActions"/>
      <Button Style="{StaticResource Small}" Content="&#xE711;" FontSize="13.5" ToolTip="收起到系统托盘   Esc" AutomationProperties.Name="收起" Click="HideButton"/>
@@ -107,6 +108,15 @@
            Background="#FCFFF7F9" CornerRadius="12" BorderBrush="#ECD2DB" BorderThickness="1"
            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,4,12,12" Padding="15,8">
     <TextBlock x:Name="MessageText" TextAlignment="Center" TextWrapping="Wrap" FontSize="13" LineHeight="20"/>
+   </Border>
+   <Border Grid.RowSpan="4" x:Name="QQProgress" Visibility="Collapsed" Panel.ZIndex="11"
+           Background="#EBFFFFFF" CornerRadius="10" Focusable="True">
+    <StackPanel Width="308" HorizontalAlignment="Center" VerticalAlignment="Center">
+     <TextBlock Text="导入 QQ 收藏" FontSize="17" FontWeight="DemiBold" HorizontalAlignment="Center"/>
+     <ProgressBar x:Name="QQProgressBar" AutomationProperties.Name="QQ 收藏导入进度" Margin="0,17,0,0" Foreground="{StaticResource Berry}" Height="5" BorderThickness="0" Background="#F0E4E8"/>
+     <TextBlock x:Name="QQProgressText" Style="{StaticResource Note}" TextAlignment="Center" Margin="0,10,0,15"/>
+     <Button x:Name="QQCancel" Content="取消导入" Style="{StaticResource Outline}" HorizontalAlignment="Center" Click="CancelQQImport"/>
+    </StackPanel>
    </Border>
    <Border Grid.RowSpan="4" x:Name="DropBanner" Visibility="Collapsed" Panel.ZIndex="10"
            Background="#F5FFFFFF" Margin="5" CornerRadius="9" IsHitTestVisible="False">

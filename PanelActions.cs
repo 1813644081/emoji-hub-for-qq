@@ -15,8 +15,15 @@ public partial class PanelWindow
 {
     void KeyDownPreview(object sender,KeyEventArgs e)
     {
+        if(qqWorking && QQProgress.IsVisible && e.Key==Key.Escape){CancelQQImport(sender,e);e.Handled=true;return;}
         if(!started||inDialog||busy||e.Key is Key.ImeProcessed or Key.DeadCharProcessed or Key.System)return;
         var mod=Keyboard.Modifiers;
+        if(mod==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.I)
+        {
+            e.Handled=true;
+            if(!e.IsRepeat)_=ImportQQ();
+            return;
+        }
         if(composing){if(e.Key==Key.Escape)composing=false;return;}
         if(e.Key==Key.Escape)
         {

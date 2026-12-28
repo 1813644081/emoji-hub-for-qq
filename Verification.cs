@@ -109,6 +109,7 @@ internal static partial class Verification
             await PackChecks.Run(dest,first,gif,sample.Sets);
             await FriendChecks.Run(dest,first,gif);
             await SeriesChecks.Run(dest,first,gif,demo,many);
+            await QQImportChecks.Run(dest,first,gif);
             var w1=new Window{ShowInTaskbar=false};var w2=new Window{ShowInTaskbar=false};
             using(var k2=new Hotkeys(w2,_=>{}))
             {

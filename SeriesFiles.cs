@@ -93,7 +93,7 @@ internal static class SeriesFiles
 
     // Roll back only operations performed by this save. A directory created here
     // is removed only if still empty. Existing covers are retained outside data.
-    sealed class Changes
+    internal sealed class Changes
     {
         readonly Stack<Action> undo = new();
         internal void CreatedFile(string path) => undo.Push(() => File.Delete(path));

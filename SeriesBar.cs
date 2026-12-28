@@ -109,6 +109,9 @@ public partial class PanelWindow
         menu.Items.Add(Entry("保存剪贴板表情…     Ctrl+V",()=>PasteFriend(true)));
         menu.Items.Add(Entry(state.InboxName+"     Ctrl+J",()=>_=ShowFriends()));
         menu.Items.Add(new Separator());
+        menu.Items.Add(Entry("导入 QQ 收藏     Ctrl+Shift+I",()=>_=ImportQQ()));
+        menu.Items.Add(Entry("QQ 收藏设置…",()=>_=ImportQQ(configure:true)));
+        menu.Items.Add(new Separator());
         menu.Items.Add(Entry("新建系列…     Ctrl+N",()=>_=SeriesDialogFlow()));
         if(active!=null&&!gallery&&!searching)menu.Items.Add(Entry("编辑当前系列…     F2",()=>_=SeriesDialogFlow(edit:active)));
         menu.Items.Add(new Separator());
