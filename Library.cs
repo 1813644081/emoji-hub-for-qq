@@ -16,6 +16,9 @@ internal sealed partial class Profile
     public bool PasteInQQ { get; set; } = true;
     public bool PreviewGifs { get; set; } = true;
     public int Hotkey { get; set; }
+    public PanelShortcut? CustomHotkey { get; set; }
+    internal PanelShortcut PreferredShortcut => Hotkey == Hotkeys.Custom && CustomHotkey.HasValue
+        ? CustomHotkey.Value : Hotkeys.Options[Hotkey];
     public int Size { get; set; } = 1;
     public List<string> Folders { get; set; } = new();
     public string LastSeries { get; set; } = "";
@@ -34,7 +37,10 @@ internal sealed partial class Profile
         LastSeries??="";
         CleanSeries();
         PinnedSeries=(PinnedSeries??new()).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct(Case).ToList();
-        Size=Math.Clamp(Size,0,2); Hotkey=Math.Clamp(Hotkey,0,Hotkeys.Options.Length-1);
+        Size=Math.Clamp(Size,0,2);
+        if(CustomHotkey is { } custom && (custom.TrayOnly || custom.Problem() != null)) CustomHotkey=null;
+        if(Hotkey==Hotkeys.Custom && CustomHotkey==null)Hotkey=0;
+        if(Hotkey<0 || Hotkey>Hotkeys.Custom)Hotkey=0;
     }
     public bool Pin(string key)
     {

@@ -110,18 +110,7 @@ internal static partial class Verification
             await FriendChecks.Run(dest,first,gif);
             await SeriesChecks.Run(dest,first,gif,demo,many);
             await QQImportChecks.Run(dest,first,gif);
-            var w1=new Window{ShowInTaskbar=false};var w2=new Window{ShowInTaskbar=false};
-            using(var k2=new Hotkeys(w2,_=>{}))
-            {
-                using(var k1=new Hotkeys(w1,_=>{}))
-                {
-                    if(k1.Set(0))Check(!k2.Set(0),"detect default shortcut conflict");
-                    else Note("Default shortcut is in use");
-
-                }
-                Check(k2.Set(Hotkeys.Options.Length-1),"tray-only fallback");
-            }
-            w1.Close();w2.Close();
+            await ShortcutChecks.Run(dest);
             Check(Marshal.SizeOf<Desktop.Input>()==40&&Desktop.PasteKeys().Select(x=>x.data.key.vk).SequenceEqual(new ushort[]{17,86,86,17})&&Desktop.PasteKeys().Select(x=>x.data.key.flags).SequenceEqual(new uint[]{0,0,2,2}),"Ctrl+V only, never presses send");
             var data=Desktop.ForFile(gif);
             Check(data.GetFileDropList().Cast<string>().Single()==gif&&!data.GetDataPresent(DataFormats.Bitmap,false),"file-drop GIF data, no flattened bitmap, no clipboard writes");

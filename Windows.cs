@@ -9,53 +9,6 @@ using System.Windows.Interop;
 
 namespace Kiku;
 
-internal sealed class Hotkeys : IDisposable
-{
-    public static readonly (string Text,uint Flags,uint Key)[] Options=
-    {
-        ("Ctrl + Alt + E",3,0x45), ("Ctrl + Alt + Q",3,0x51), ("Ctrl + Shift + E",6,0x45),
-        ("Ctrl + Alt + Space",3,0x20), ("Alt + F2",1,0x71), ("Ctrl + Shift + F8",6,0x77),
-        ("只用托盘图标",0,0)
-    };
-    const int HotId=0x4347;
-    const int ScrollId=0x4348;
-    readonly Action? scroll;
-    internal string? ScrollShortcut {get;}
-    readonly nint handle; readonly HwndSource source; readonly Action<QQTarget?> pressed;
-    bool active;
-    public Hotkeys(Window w,Action<QQTarget?> action,Action? scroll = null)
-    {
-        pressed=action;handle=new WindowInteropHelper(w).EnsureHandle();
-        source=HwndSource.FromHwnd(handle)!;source.AddHook(Hook);
-        this.scroll=scroll;
-        if(scroll!=null)
-        {
-            if(RegisterHotKey(handle,ScrollId,0x4003,0x49))ScrollShortcut="Ctrl + Alt + I";
-            else if(RegisterHotKey(handle,ScrollId,0x4003,0x77))ScrollShortcut="Ctrl + Alt + F8";
-        }
-    }
-    public bool Set(int choice)
-    {
-        if(active)UnregisterHotKey(handle,HotId);active=false;
-        var k=Options[choice];if(k.Key==0)return true;
-        active=RegisterHotKey(handle,HotId,0x4000u|k.Flags,k.Key);
-        return active;
-    }
-    public void Dispose()
-    {
-        if(active)UnregisterHotKey(handle,HotId);
-        if(ScrollShortcut!=null)UnregisterHotKey(handle,ScrollId);
-        active=false;source.RemoveHook(Hook);
-    }
-    nint Hook(nint hwnd,int msg,nint wp,nint lp,ref bool handled)
-    {
-        if(msg==0x0312 && wp==HotId){var t=Desktop.Capture();pressed(t);handled=true;}
-        if(msg==0x0312 && wp==ScrollId && ScrollShortcut!=null){scroll?.Invoke();handled=true;}
-        return 0;
-    }
-    [DllImport("user32.dll",SetLastError=true)]static extern bool RegisterHotKey(nint h,int id,uint flags,uint key);
-    [DllImport("user32.dll")]static extern bool UnregisterHotKey(nint h,int id);
-}
 internal record QQTarget(nint Hwnd,uint Pid,nint Focus,long When);
 internal enum PasteOutcome {Copied,HandedOff,FocusLost,ClipboardChanged,ModifierDown,Failed}
 internal interface IPasteHost
@@ -130,6 +83,7 @@ internal sealed partial class Desktop(nint panel) : IPasteHost
     [DllImport("user32.dll")]static extern bool SetWindowPos(nint h,nint after,int x,int y,int cx,int cy,uint flags);
     [DllImport("user32.dll")]static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")]static extern short GetAsyncKeyState(int vk);
+    static bool Down(int vk) => GetAsyncKeyState(vk) < 0;
     [DllImport("user32.dll",SetLastError=true)]static extern uint SendInput(uint count,Input[] inputs,int size);
     static bool QQ(uint pid)
     {

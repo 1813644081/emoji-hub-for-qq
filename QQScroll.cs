@@ -72,7 +72,6 @@ internal sealed partial class Desktop
         return current;
     }
 
-    static bool Down(int vk) => GetAsyncKeyState(vk) < 0;
     internal static bool ScrollKeys => Down(0x11) || Down(0x12);
     internal static bool Interrupted => Down(0x1B) || Down(0x01) || Down(0x02) || Down(0x04)
         || Down(0x10) || Down(0x5B) || Down(0x5C);

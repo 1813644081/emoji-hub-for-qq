@@ -201,19 +201,35 @@ public partial class PanelWindow
         finally{inDialog=false;FocusQuery(false);}
     }
     void Options(object sender,RoutedEventArgs e)=>OpenOptions();
+    string? SaveSettings(SettingsWindow dialog)
+    {
+        // Update the latest profile, including any background import that completed
+        // while the settings dialog was open.
+        var next=state.Copy();
+        dialog.Apply(next);
+        bool Write()=>store.Write(next);
+        if(hotkeys!=null && (next.PreferredShortcut!=state.PreferredShortcut || dialog.ShortcutEdited))
+        {
+            var error=hotkeys.Change(next.PreferredShortcut,Write);
+            if(error!=null)return error;
+        }
+        else if(!Write())return "无法保存设置，请检查程序目录的写入权限。";
+        state=next;
+        return null;
+    }
     void OpenOptions()
     {
         if(inDialog||busy)return;
         DropTarget();inDialog=true;bool close=false;
         try
         {
-            var dialog=new SettingsWindow(state,data,boundShortcut){Owner=this};
+            var dialog=new SettingsWindow(state,data,hotkeys,SaveSettings){Owner=this};
             if(dialog.ShowDialog()==true)
             {
                 if(dialog.ExitRequested)close=true;
                 else
                 {
-                    dialog.Apply(state);Save();ConfigureActivation();RegisterShortcut();Reflow();_=Reload();
+                    ConfigureActivation();RefreshShortcut();Reflow();_=Reload();
                 }
             }
         }

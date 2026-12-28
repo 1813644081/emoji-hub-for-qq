@@ -11,11 +11,10 @@ public partial class SettingsWindow:Window
     public bool ExitRequested{get;private set;}
     readonly ObservableCollection<string> directories;
     readonly string data;
-    internal SettingsWindow(Profile p,string folder,int? temporary=null)
+    internal SettingsWindow(Profile p,string folder,Hotkeys? keys=null,Func<SettingsWindow,string?>? save=null)
     {
         InitializeComponent();
-        Shortcut.ItemsSource=Hotkeys.Options.Select(x=>x.Text).ToArray();Shortcut.SelectedIndex=p.Hotkey;
-        if(temporary.HasValue && temporary!=p.Hotkey){ShortcutLabel.Text="临时使用 "+Hotkeys.Options[temporary.Value].Text+"，首选为";}
+        InitializeShortcut(p,keys,save);
         Scale.ItemsSource=new[]{"紧凑","标准","大图"};Scale.SelectedIndex=p.Size;
         AutoPaste.IsChecked=p.PasteInQQ;Motion.IsChecked=p.PreviewGifs;
         data=folder;PackPath.Text=folder;PackPath.ToolTip=folder;
@@ -47,11 +46,14 @@ public partial class SettingsWindow:Window
         foreach(var file in Folders.SelectedItems.Cast<string>().ToArray())directories.Remove(file);UpdateState();
     }
     void ClearRecent(object sender,RoutedEventArgs e){clear=true;ClearBtn.Content="保存后清空";ClearBtn.IsEnabled=false;}
-    void OK(object sender,RoutedEventArgs e){DialogResult=true;}
+    void OK(object sender,RoutedEventArgs e)
+    {
+        if(TrySave())DialogResult=true;
+    }
     void Leave(object sender,RoutedEventArgs e){ExitRequested=true;DialogResult=true;}
     internal void Apply(Profile p)
     {
-        p.Hotkey=Shortcut.SelectedIndex;p.Size=Scale.SelectedIndex;
+        p.Hotkey=Shortcut.SelectedIndex;p.CustomHotkey=custom;p.Size=Scale.SelectedIndex;
         p.PasteInQQ=AutoPaste.IsChecked==true;p.PreviewGifs=Motion.IsChecked==true;
         p.Folders=directories.ToList();
         if(clear)p.Recent.Clear();p.Clean();

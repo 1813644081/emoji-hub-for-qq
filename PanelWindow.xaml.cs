@@ -47,8 +47,8 @@ public partial class PanelWindow : Window
     int firstRow,cols=1,rows=1,cursor=-1,session,wheel,loadId;
     bool started,quitting,updating,loading,hotReady=true,busy,inDialog,composing,transferring;
 
-    int boundShortcut;
-    string ActiveKeys=>Hotkeys.Options[boundShortcut].Text;
+    PanelShortcut BoundShortcut=>hotkeys?.Active??state.PreferredShortcut;
+    string ActiveKeys=>BoundShortcut.Text;
     Hotkeys? hotkeys;
     Desktop? desktop;
     QQTarget? target;
@@ -96,7 +96,8 @@ public partial class PanelWindow : Window
         }
         started=true;ConfigureActivation();
         if(opening!=null)UsePreviousFocus(opening);
-        RegisterShortcut();Reflow();_ = Reload();
+        hotkeys?.Start(state.PreferredShortcut);
+        RefreshShortcut();Reflow();_ = Reload();
         InitializeQQImport();
         if(!testing){Activate();FocusQuery(true);}
     }
@@ -113,14 +114,9 @@ public partial class PanelWindow : Window
         tray.MouseClick+=(_,e)=>{if(e.Button==Win.MouseButtons.Left)Dispatcher.InvokeAsync(()=>OpenFrom(null));};
         tray.Visible=true;
     }
-    void RegisterShortcut()
+    void RefreshShortcut()
     {
-        boundShortcut=state.Hotkey;
-        hotReady=hotkeys?.Set(boundShortcut)??true;
-        if(!hotReady&&boundShortcut==0&&hotkeys!=null&&hotkeys.Set(1))
-        {
-            boundShortcut=1;hotReady=true;
-        }
+        hotReady=state.PreferredShortcut.TrayOnly||!BoundShortcut.TrayOnly;
         var hot=hotReady?ActiveKeys:"快捷键已被占用";
         MoreBtn.ToolTip="新建系列、添加表情、导入导出和设置   ·   "+hot;
         if(tray!=null)tray.Text="表情快发  ·  "+hot;
@@ -238,9 +234,9 @@ public partial class PanelWindow : Window
         if(!hotReady){Notice("快捷键被占用，请在设置中更换",true,true);return;}
         if(store.Warning!=null){Notice(store.Warning,true,true);return;}
         if(issues.Count>0){Notice(issues[0],true,true);return;}
-        Notice((boundShortcut!=state.Hotkey?"临时使用 "+ActiveKeys+"   ·   ":"")+"点图复制",false,true);
+        Notice((BoundShortcut!=state.PreferredShortcut?"临时使用 "+ActiveKeys+"   ·   ":"")+"点图复制",false,true);
         if(state.PasteInQQ)Status.ToolTip="先点击 QQ 聊天输入框，再点这里的表情即可自动放入。";
-        if(boundShortcut!=state.Hotkey)Status.ToolTip="首选的 "+Hotkeys.Options[state.Hotkey].Text+" 已被占用，当前使用 "+ActiveKeys+"。可以在设置中更换。";
+        if(BoundShortcut!=state.PreferredShortcut)Status.ToolTip="首选的 "+state.PreferredShortcut.Text+" 已被占用，当前使用 "+ActiveKeys+"。可以在设置中更换。";
     }
     bool Save(){var ok=store.Write(state);if(!ok)DefaultStatus();return ok;}
     void Watch()
