@@ -5,13 +5,14 @@
 <h1 align="center">表情快发　Emoji&nbsp;Hub&nbsp;for&nbsp;QQ</h1>
 
 <p align="center">
-  <strong>QQ 本地表情面板 · Windows x64</strong><br>
-  按系列整理 QQ 收藏、群聊表情和本地 GIF。<br>
-  搜个词，点一下，把表情放进 QQ 输入框。
+  <strong>QQ 本地表情面板 · Windows x64 和 Android</strong><br>
+  按系列整理 QQ 收藏、群聊表情和本地 GIF，用 ZIP 在电脑和手机之间互传。<br>
+  电脑上点图放入 QQ 输入框，手机上点悬浮球选图，再通过 QQ 分享。
 </p>
 
 <p align="center">
-  <a href="https://github.com/1813644081/emoji-hub-for-qq/releases/latest"><strong>下载 Windows 版</strong></a> · <a href="#快速上手">快速上手</a> · <a href="#常用操作">常用操作</a> · <a href="./docs/guide.md">使用指南</a>
+  <a href="https://github.com/1813644081/emoji-hub-for-qq/releases/latest"><strong>下载 Windows 版</strong></a> · <a href="#快速上手">快速上手</a> · <a href="#常用操作">常用操作</a> · <a href="./docs/guide.md">使用指南</a><br>
+  <a href="https://github.com/1813644081/emoji-hub-for-qq/releases/download/android-v0.1.0-beta.1/EmojiHub-Android-v0.1.0-beta.1.apk"><strong>下载 Android 测试版 APK</strong></a> · <a href="./android/README.md">悬浮球使用说明</a> · <a href="https://github.com/1813644081/emoji-hub-for-qq/releases/tag/android-v0.1.0-beta.1">测试版发布页</a>
 </p>
 
 <p align="center">
@@ -21,7 +22,9 @@
 
 ## 快速上手
 
-在[下载页](https://github.com/1813644081/emoji-hub-for-qq/releases/latest)的 **Assets** 里按文件名结尾选一个压缩包。
+**Android 9 及以上**　安装 [APK](https://github.com/1813644081/emoji-hub-for-qq/releases/download/android-v0.1.0-beta.1/EmojiHub-Android-v0.1.0-beta.1.apk) 后，点「导入 ZIP」或「选图片」。点「悬浮球」并允许显示在其他应用上层，回到 QQ 就能呼出面板。点「发到 QQ」后在 QQ 里选择联系人并确认。[查看安卓操作图解](./android/README.md)
+
+**Windows x64**　在[下载页](https://github.com/1813644081/emoji-hub-for-qq/releases/latest)的 **Assets** 里按文件名结尾选一个压缩包。
 
 - **完整版**（`-full.zip`）自带运行时，推荐首次使用时下载。
 - **轻量版**（`-lite.zip`）适合已安装 .NET 10 桌面运行时 x64 的电脑。
